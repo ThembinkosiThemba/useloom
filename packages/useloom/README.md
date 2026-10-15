@@ -70,6 +70,7 @@ Add `.loom/` to `.gitignore`. Not using Next.js? Run `npx loom dev` beside your 
 | `useloom/next` | `createRouteHandler` |
 | `useloom/next/plugin` | `withLoom` |
 | `useloom/react` | `useAgent` |
+| `useloom/sqlite` | `sqliteStore`: threads saved in a SQLite file |
 | `useloom/supabase` | `supabaseTools` |
 | `loom` (CLI) | `loom create`, `loom gen`, `loom dev` |
 

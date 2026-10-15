@@ -82,11 +82,12 @@ export async function scaffold(options: ScaffoldOptions) {
   await writeFile(
     path.join(root, "agents/assistant/agent.ts"),
     `import { ${provider.factory} } from "${provider.pkg}";
-import { defineAgent, memoryStore } from "useloom";
+import { defineAgent } from "useloom";
+import { sqliteStore } from "useloom/sqlite";
 
 export default defineAgent({
   model: ${provider.factory}("${provider.model}"),
-  store: memoryStore(),
+  store: sqliteStore(), // threads saved to .loom/loom.db
 });
 `,
   );

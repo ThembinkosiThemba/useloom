@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useAgent } from "useloom/react";
 
 export default function Page() {
-  const { messages, sendMessage, status, error } = useAgent("assistant");
+  const { messages, sendMessage, status, error, newThread, isLoadingHistory } = useAgent("assistant");
   const [input, setInput] = useState("");
   const busy = status === "submitted" || status === "streaming";
 
@@ -13,8 +13,13 @@ export default function Page() {
     <main>
       <h1>assistant</h1>
       <p className="role">
-        Edit <code>agents/assistant</code> to change what this agent does.
+        Edit <code>agents/assistant</code> to change what this agent does.{" "}
+        <button type="button" onClick={newThread} disabled={busy}>
+          New chat
+        </button>
       </p>
+
+      {isLoadingHistory && <p className="role">Loading conversation…</p>}
 
       {messages.map((message) => (
         <div key={message.id} className="message">

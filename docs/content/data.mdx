@@ -1,6 +1,6 @@
 ---
 title: Stores and connectors
-description: Stores persist conversations. Connectors give an agent safe access to your data.
+description: Stores save conversations so they survive refreshes and restarts. Connectors give an agent safe access to your data.
 ---
 
 Loom keeps two jobs separate:
@@ -12,7 +12,37 @@ Both are optional imports. Anything you do not import is never bundled.
 
 ## Stores
 
-`memoryStore()` keeps threads in memory, which is enough for development and tests. Threads are lost on restart.
+A store saves every thread when a reply finishes. `useAgent` loads it again on the next page load, so a refresh or a server restart picks up the conversation where it left off.
+
+### SQLite
+
+`sqliteStore()` saves threads in a SQLite file. It uses Node's built-in `node:sqlite`, so there is nothing to install.
+
+```ts agents/support/agent.ts
+import { defineAgent } from "useloom";
+import { sqliteStore } from "useloom/sqlite";
+
+export default defineAgent({
+  model,
+  store: sqliteStore(), // .loom/loom.db
+});
+```
+
+| Option | Default | |
+| --- | --- | --- |
+| `path` | `.loom/loom.db` | Database file, created if missing. `sqliteStore("data/chat.db")` is shorthand. |
+| `table` | `loom_threads` | Table for threads, created if missing. |
+| `database` | | An open database to use instead of `path`: `node:sqlite`'s `DatabaseSync` or a better-sqlite3 instance. |
+
+Requirements and limits:
+
+- **Node 22.13 or newer**, for `node:sqlite`. On older Node, pass a better-sqlite3 database as `database`.
+- **Local disk.** The file lives on the machine running your app. That suits development, a VPS, or a container with a volume. On serverless hosts the filesystem is temporary, so threads would not survive between requests there.
+- **Shut down cleanly** with `await store.close()` if your server handles shutdown signals.
+
+### In memory
+
+`memoryStore()` keeps threads in memory: fine for tests, but threads are lost on restart.
 
 ```ts
 import { defineAgent, memoryStore } from "useloom";
@@ -20,9 +50,9 @@ import { defineAgent, memoryStore } from "useloom";
 defineAgent({ model, store: memoryStore() });
 ```
 
-With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread. When the agent has an `auth` hook, threads are scoped to the signed-in user.
+### Loading threads
 
-Supabase, SQLite, and Postgres stores are coming soon.
+With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread, and `useAgent` calls it for you. When the agent has an `auth` hook, threads are scoped to the signed-in user. Without `auth`, the thread id is what keeps a conversation private, so Loom generates 128-bit random ids.
 
 ## Supabase connector
 

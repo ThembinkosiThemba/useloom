@@ -18,6 +18,7 @@ agents/support/
 
 - **An agent is a folder.** Drop files into `agents/` and each agent gets an HTTP endpoint and a client hook. No route boilerplate per agent.
 - **Any model.** Built on the [AI SDK](https://ai-sdk.dev). Every AI SDK provider works, and so does your own. Model calls never route through a service you didn't choose.
+- **Conversations that stick.** `sqliteStore()` saves every thread to a SQLite file, and `useAgent` restores it after a refresh or restart. Nothing to install.
 - **Your data, safely.** Connectors expose external systems as tools. The Supabase connector is allowlisted, read-only by default, and runs with the signed-in user's credentials so row level security applies.
 - **Web standards.** Every agent is a `Request → Response` handler, so it runs in Next.js, Hono, Bun, Deno, and edge runtimes.
 - **Small on purpose.** Retrieval, embeddings, evals, and workflow engines stay out of the core. Build them on top with the AI SDK.
@@ -124,6 +125,7 @@ Loom ships as one package, `useloom`, with separate entry points. Anything you d
 | `useloom/next` | `createRouteHandler`: one route for every agent |
 | `useloom/next/plugin` | `withLoom`: registry generation inside `next dev` and `next build` |
 | `useloom/react` | `useAgent`: chat hook built on the AI SDK's `useChat` |
+| `useloom/sqlite` | `sqliteStore`: threads saved in a SQLite file |
 | `useloom/supabase` | `supabaseTools`: Supabase connector |
 | `loom` (CLI) | `loom create`, `loom gen`, `loom dev` |
 

@@ -5,15 +5,15 @@ import { CopyCommand } from "./_components/copy-command";
 const FEATURES = [
   {
     title: "Server to screen, one package",
-    body: "defineAgent on the server, useAgent in React, and a single route between them. Streaming, tool calls and thread history work end to end with no glue code.",
+    body: "defineAgent on the server, useAgent in React, and a single route between them. Streaming, tool calls and saved conversations work end to end with no glue code.",
   },
   {
     title: "Agents that know who's asking",
     body: "Every tool runs with the signed-in user, the thread and the request in hand. Threads are scoped per user, so one person's conversation never leaks to another.",
   },
   {
-    title: "Your data, on your users' terms",
-    body: "Connectors run queries with the user's own credentials, so your database permissions still apply. Tables are allowlisted and writes are opt-in.",
+    title: "Conversations that stick",
+    body: "One line saves every thread to a SQLite file. Refresh the page or restart the server and the conversation picks up where it left off. Nothing to install or host.",
   },
   {
     title: "Any model, no middleman",
@@ -31,6 +31,7 @@ const FEATURES = [
 
 const STACK = [
   { group: "Models", items: ["Anthropic", "OpenAI", "Google", "Mistral", "OpenRouter", "Ollama", "Your own"] },
+  { group: "Storage", items: ["SQLite", "In-memory"] },
   { group: "Data", items: ["Supabase", "Your own connectors"] },
   { group: "Frameworks", items: ["Next.js", "Hono", "Bun", "Deno", "Edge runtimes"] },
   { group: "UI", items: ["React"] },
@@ -40,6 +41,7 @@ const INCLUDED = [
   "Agent runtime and streaming",
   "One route for every agent",
   "React chat hook",
+  "Saved threads in SQLite",
   "Per-user threads and auth",
   "Data connectors",
   "Agent folders and codegen",

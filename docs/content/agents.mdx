@@ -20,14 +20,15 @@ Default-export `defineAgent()`. Only `model` is required.
 
 ```ts
 import { anthropic } from "@ai-sdk/anthropic";
-import { defineAgent, memoryStore } from "useloom";
+import { defineAgent } from "useloom";
+import { sqliteStore } from "useloom/sqlite";
 import { supabaseTools } from "useloom/supabase";
 
 export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
   auth: (request) => getUser(request),
   connectors: [supabaseTools({ client: ({ request }) => supabaseFor(request), tables: ["orders"] })],
-  store: memoryStore(),
+  store: sqliteStore(),
 });
 ```
 

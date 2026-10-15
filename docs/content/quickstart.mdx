@@ -98,9 +98,17 @@ Not using Next.js? Run `npx loom dev` beside your dev server, and `npx loom gen`
 import { useAgent } from "useloom/react";
 
 export default function Support() {
-  const { messages, sendMessage } = useAgent("support");
-  // render messages, call sendMessage({ text }) on submit
+  const { messages, sendMessage, newThread, isLoadingHistory } = useAgent("support");
+  // render messages, call sendMessage({ text }) on submit, newThread() to start over
 }
 ```
 
-`useAgent` returns the AI SDK's `useChat` helpers, pointed at `/api/agents/support`.
+`useAgent` returns the AI SDK's `useChat` helpers, pointed at `/api/agents/support`, plus:
+
+| | |
+| --- | --- |
+| `threadId` | The current thread. Remembered per agent in `localStorage`, so a refresh resumes it. |
+| `newThread()` | Starts a new, empty thread. |
+| `isLoadingHistory` | True while a saved thread loads. |
+
+Pass `{ threadId }` to choose the thread yourself, or `{ persist: false }` to start fresh on every page load. To keep threads across server restarts, give the agent a [store](/data).

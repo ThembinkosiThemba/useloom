@@ -7,6 +7,7 @@ export default defineConfig({
     next: "src/next.ts",
     "next-plugin": "src/next-plugin.ts",
     supabase: "src/supabase.ts",
+    sqlite: "src/sqlite.ts",
     cli: "src/cli.ts",
   },
   format: "esm",

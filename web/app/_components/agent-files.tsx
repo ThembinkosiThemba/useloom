@@ -18,18 +18,13 @@ Offer a refund only when an order is more than
     lang: "ts",
     code: `import { anthropic } from "@ai-sdk/anthropic";
 import { defineAgent } from "useloom";
-import { supabaseTools } from "useloom/supabase";
-import { getUser, supabaseFor } from "@/lib/auth";
+import { sqliteStore } from "useloom/sqlite";
+import { getUser } from "@/lib/auth";
 
 export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
-  auth: (request) => getUser(request),
-  connectors: [
-    supabaseTools({
-      client: ({ request }) => supabaseFor(request), // the user's session
-      tables: ["orders", "products"],
-    }),
-  ],
+  auth: (request) => getUser(request), // threads are scoped per user
+  store: sqliteStore("data/loom.db"),  // conversations survive restarts
 });`,
   },
   {
@@ -63,13 +58,15 @@ export const { GET, POST } = createRouteHandler(agents);`,
 import { useAgent } from "useloom/react";
 
 export function SupportChat() {
-  const { messages, sendMessage, status } = useAgent("support");
+  // Resumes the saved conversation after a refresh.
+  const { messages, sendMessage, status, newThread } = useAgent("support");
 
   return (
     <Chat
       messages={messages}
       busy={status === "streaming"}
       onSend={(text) => sendMessage({ text })}
+      onNewChat={newThread}
     />
   );
 }`,

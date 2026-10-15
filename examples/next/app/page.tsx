@@ -32,7 +32,7 @@ export default function Page() {
 }
 
 function Chat({ name, hint }: { name: string; hint: string }) {
-  const { messages, sendMessage, status, error } = useAgent(name);
+  const { messages, sendMessage, status, error, newThread, isLoadingHistory } = useAgent(name);
   const [input, setInput] = useState("");
   const busy = status === "submitted" || status === "streaming";
 
@@ -56,6 +56,8 @@ function Chat({ name, hint }: { name: string; hint: string }) {
         </div>
       ))}
 
+      {isLoadingHistory && <p className="role">Loading conversation…</p>}
+
       {error && <p className="error">Something went wrong. Check the server logs.</p>}
 
       <form
@@ -74,6 +76,9 @@ function Chat({ name, hint }: { name: string; hint: string }) {
         />
         <button type="submit" disabled={busy}>
           Send
+        </button>
+        <button type="button" onClick={newThread} disabled={busy}>
+          New chat
         </button>
       </form>
     </section>
