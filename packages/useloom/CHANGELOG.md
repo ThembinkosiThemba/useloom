@@ -1,5 +1,11 @@
 # useloom
 
+## 0.2.0
+
+### Minor Changes
+
+- Add loom create: scaffold a new Next.js app with Anthropic, OpenAI, or Google
+
 ## 0.1.0
 
 ### Minor Changes
