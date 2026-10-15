@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/* Tokens mirror Blume's defaults so the landing page and /docs read as one site. */
+:root {
+  --background: oklch(100% 0 0);
+  --foreground: oklch(14.5% 0 0);
+  --muted: oklch(50% 0 0);
+  --subtle: oklch(97% 0 0);
+  --border: oklch(88% 0.006 260 / 0.72);
+  --code: oklch(99% 0 0);
+  --accent: oklch(14.5% 0 0);
+  --accent-foreground: oklch(100% 0 0);
+  --syntax-keyword: oklch(50% 0.17 300);
+  --syntax-string: oklch(50% 0.13 150);
+  --syntax-comment: oklch(62% 0 0);
+  --syntax-fn: oklch(52% 0.15 255);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(8.5% 0 0);
+    --foreground: oklch(96% 0 0);
+    --muted: oklch(66% 0 0);
+    --subtle: oklch(13% 0 0);
+    --border: oklch(24% 0 0 / 0.8);
+    --code: oklch(12% 0 0);
+    --accent: oklch(96% 0 0);
+    --accent-foreground: oklch(8.5% 0 0);
+    --syntax-keyword: oklch(76% 0.13 300);
+    --syntax-string: oklch(78% 0.13 150);
+    --syntax-comment: oklch(56% 0 0);
+    --syntax-fn: oklch(76% 0.12 255);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-border: var(--border);
+  --color-code: var(--code);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.display {
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.tok-k { color: var(--syntax-keyword); }
+.tok-s { color: var(--syntax-string); }
+.tok-c { color: var(--syntax-comment); font-style: italic; }
+.tok-f { color: var(--syntax-fn); }

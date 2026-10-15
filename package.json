@@ -1,0 +1,19 @@
+{
+  "name": "loom-monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --parallel --filter web --filter docs dev",
+    "dev:web": "pnpm --filter web dev",
+    "dev:docs": "pnpm --filter docs dev",
+    "build": "pnpm --filter docs build && pnpm --filter web build",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm --filter useloom build && changeset publish",
+    "dev:example": "pnpm --filter example-next dev"
+  },
+  "packageManager": "pnpm@11.18.0",
+  "devDependencies": {
+    "@changesets/cli": "^3.0.3"
+  }
+}

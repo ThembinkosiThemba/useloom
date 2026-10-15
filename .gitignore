@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+.blume/
+.loom/
+.turbo/
+*.tsbuildinfo
+.env*
+!.env.example
+.DS_Store
+
+specs/*
+# Design notes stay local for now
+specs/

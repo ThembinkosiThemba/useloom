@@ -1,0 +1,82 @@
+{
+  "name": "useloom",
+  "version": "0.0.0",
+  "description": "The full-stack framework for AI agents. Markdown for instructions, TypeScript for tools.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "loom": "./dist/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.mts",
+      "default": "./dist/react.mjs"
+    },
+    "./next": {
+      "types": "./dist/next.d.mts",
+      "default": "./dist/next.mjs"
+    },
+    "./next/plugin": {
+      "types": "./dist/next-plugin.d.mts",
+      "default": "./dist/next-plugin.mjs"
+    },
+    "./supabase": {
+      "types": "./dist/supabase.d.mts",
+      "default": "./dist/supabase.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "ai",
+    "agents",
+    "ai-sdk",
+    "framework",
+    "llm"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@ai-sdk/react": "^4.0.0",
+    "@supabase/supabase-js": "^2.0.0",
+    "ai": "^7.0.0",
+    "react": "^19.0.0",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@ai-sdk/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    },
+    "@supabase/supabase-js": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ai-sdk/react": "^4.0.143",
+    "@supabase/supabase-js": "^2.117.3",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "ai": "^7.0.140",
+    "react": "^19.3.0",
+    "tsdown": "^0.23.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.4",
+    "zod": "^4.6.7"
+  }
+}

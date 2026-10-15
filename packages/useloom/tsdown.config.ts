@@ -1,0 +1,14 @@
+import { defineConfig } from "tsdown";
+
+export default defineConfig({
+  entry: {
+    index: "src/index.ts",
+    react: "src/react.ts",
+    next: "src/next.ts",
+    "next-plugin": "src/next-plugin.ts",
+    supabase: "src/supabase.ts",
+    cli: "src/cli.ts",
+  },
+  format: "esm",
+  dts: true,
+});

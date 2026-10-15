@@ -1,0 +1,13 @@
+---
+"useloom": minor
+---
+
+First release.
+
+- `defineAgent` with a web-standard `fetch` handler, an `auth` hook with per-user thread scoping, and `memoryStore`.
+- `tool` with per-request context (user, thread, request), and `connector` for packaging tools.
+- Agent folders (`instructions.md`, `agent.ts`, `tools/`) turned into a registry by the `loom gen` / `loom dev` CLI.
+- `useloom/next`: `createRouteHandler` serves every agent from one route.
+- `useloom/next/plugin`: `withLoom` keeps the registry current inside `next dev` and writes it before `next build`.
+- `useloom/react`: `useAgent` chat hook.
+- `useloom/supabase`: `supabaseTools` connector with allowlisted tables, per-request clients so RLS applies, and opt-in writes.

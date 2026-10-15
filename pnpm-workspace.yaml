@@ -1,0 +1,10 @@
+packages:
+  - web
+  - docs
+  - packages/*
+  - examples/*
+
+allowBuilds:
+  esbuild: true
+  sharp: false
+  unrs-resolver: false

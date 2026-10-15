@@ -1,0 +1,81 @@
+---
+title: Stores and connectors
+description: Stores persist conversations. Connectors give an agent safe access to your data.
+---
+
+Loom keeps two jobs separate:
+
+- A **store** saves threads and messages.
+- A **connector** exposes an external system to the agent as tools.
+
+Both are optional imports. Anything you do not import is never bundled.
+
+## Stores
+
+`memoryStore()` keeps threads in memory, which is enough for development and tests. Threads are lost on restart.
+
+```ts
+import { defineAgent, memoryStore } from "useloom";
+
+defineAgent({ model, store: memoryStore() });
+```
+
+With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread. When the agent has an `auth` hook, threads are scoped to the signed-in user.
+
+Supabase, SQLite, and Postgres stores are coming soon.
+
+## Supabase connector
+
+`supabaseTools()` gives an agent read access to the tables you list, and optionally write access.
+
+```ts agents/support/agent.ts
+import { createServerClient } from "@supabase/ssr";
+import { defineAgent } from "useloom";
+import { supabaseTools } from "useloom/supabase";
+
+export default defineAgent({
+  model,
+  connectors: [
+    supabaseTools({
+      client: ({ request }) => createServerClient(url, anonKey, { cookies: cookiesFrom(request) }),
+      tables: {
+        orders: { description: "Customer orders", columns: ["id", "status", "total", "created_at"] },
+        products: { columns: ["id", "name", "price"] },
+        tickets: { write: true },
+      },
+    }),
+  ],
+});
+```
+
+The agent gets these tools:
+
+| Tool | Available for | Does |
+| --- | --- | --- |
+| `supabaseQuery` | every listed table | Select columns, filter, order, and limit rows |
+| `supabaseInsert` | tables with `write: true` | Insert up to 20 rows |
+| `supabaseUpdate` | tables with `write: true` | Update rows matching at least one filter |
+
+The model writes these queries, so the connector is conservative:
+
+- **Your client, your user.** `client` runs per request. Create it with the signed-in user's session so your row level security policies apply. Loom never creates a client itself; a service-role client bypasses RLS and is only used if you pass one.
+- **Allowlisted tables.** The agent sees only the tables you name.
+- **Plain columns only.** Column names must be simple identifiers, and must be in `columns` when you set it. Relation embeds, JSON paths, and casts are refused, so a query cannot reach a table you did not list.
+- **Bounded.** Queries return at most `maxRows` rows (default 50). Updates without a filter are refused.
+- **Errors go to the model.** A database or RLS error comes back as `{ error }` so the agent can explain it, instead of failing the request.
+
+Install `@supabase/supabase-js` (or `@supabase/ssr`) yourself; Loom does not bundle it.
+
+## Your own connectors
+
+A connector is a named set of tools. Use `connector()` to package your own:
+
+```ts
+import { connector, tool } from "useloom";
+
+export const billing = connector("billing", {
+  getInvoice: tool({ description: "...", input, run }),
+});
+```
+
+Tool names must be unique across an agent's `tools/`, `agent.ts`, and connectors. Loom throws at startup when two collide.

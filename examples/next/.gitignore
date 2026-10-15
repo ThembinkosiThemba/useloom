@@ -1,0 +1,4 @@
+.next/
+.loom/
+.env*.local
+next-env.d.ts

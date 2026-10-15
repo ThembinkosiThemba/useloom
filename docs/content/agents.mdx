@@ -1,0 +1,48 @@
+---
+title: Agents
+description: An agent is a folder. Learn what each file does and how Loom turns the folder into an endpoint.
+---
+
+Every folder in `agents/` is an agent.
+
+```
+agents/support/
+  instructions.md     system instructions, plain markdown
+  agent.ts            model, connectors, store
+  tools/*.ts          one tool per file
+  skills/*.md         playbooks the agent loads when relevant
+```
+
+Only `instructions.md` and a model are required. Everything else is optional.
+
+## instructions.md
+
+The agent's system instructions. Write them as you would brief a colleague. Loom passes the file to the model as-is.
+
+## agent.ts
+
+```ts
+import { defineAgent } from "useloom";
+import { anthropic } from "@ai-sdk/anthropic";
+import { supabaseTools, supabaseStore } from "useloom/supabase";
+
+export default defineAgent({
+  model: anthropic("claude-sonnet-5-5"),
+  connectors: [supabaseTools({ tables: ["orders", "products"] })],
+  store: supabaseStore(),
+});
+```
+
+## tools/
+
+Each file default-exports a `tool()`. Input schemas use Zod, and the tool receives a context with the current user and thread.
+
+## Serving
+
+Every agent exposes a web-standard handler, `agent.fetch(request)`, so it mounts anywhere that speaks `Request` and `Response`:
+
+```ts app/api/agents/support/route.ts
+import support from "@/agents/support/agent";
+
+export const POST = (req: Request) => support.fetch(req);
+```

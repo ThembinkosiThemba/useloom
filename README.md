@@ -1,0 +1,145 @@
+# Loom
+
+**The full-stack framework for AI agents.** Markdown for instructions, TypeScript for tools. Loom handles the server, streaming, storage, and data access, on any model, deployed anywhere.
+
+[![npm](https://img.shields.io/npm/v/useloom)](https://www.npmjs.com/package/useloom)
+
+```
+agents/support/
+  instructions.md      what the agent does
+  agent.ts             model, connectors, store
+  tools/
+    lookup-order.ts    one tool per file
+```
+
+> **Status:** Loom is in early development. APIs may change before 1.0.
+
+## Why Loom
+
+- **An agent is a folder.** Drop files into `agents/` and each agent gets an HTTP endpoint and a client hook. No route boilerplate per agent.
+- **Any model.** Built on the [AI SDK](https://ai-sdk.dev). Every AI SDK provider works, and so does your own. Model calls never route through a service you didn't choose.
+- **Your data, safely.** Connectors expose external systems as tools. The Supabase connector is allowlisted, read-only by default, and runs with the signed-in user's credentials so row level security applies.
+- **Web standards.** Every agent is a `Request → Response` handler, so it runs in Next.js, Hono, Bun, Deno, and edge runtimes.
+- **Small on purpose.** Retrieval, embeddings, evals, and workflow engines stay out of the core. Build them on top with the AI SDK.
+
+## Quick start
+
+These steps use Next.js. Install Loom, the AI SDK, and the provider you want:
+
+```bash
+npm i useloom ai @ai-sdk/react @ai-sdk/anthropic zod
+```
+
+**1. Write an agent.**
+
+```md
+<!-- agents/support/instructions.md -->
+You are the support agent for Acme. Look orders up before answering; never guess a status.
+```
+
+```ts
+// agents/support/agent.ts
+import { anthropic } from "@ai-sdk/anthropic";
+import { defineAgent } from "useloom";
+
+export default defineAgent({
+  model: anthropic("claude-sonnet-5-5"),
+});
+```
+
+**2. Give it a tool.** The file name becomes the tool name (`lookupOrder`).
+
+```ts
+// agents/support/tools/lookup-order.ts
+import { tool } from "useloom";
+import { z } from "zod";
+
+export default tool({
+  description: "Look up an order by its id",
+  input: z.object({ id: z.string() }),
+  run: async ({ id }, ctx) => db.orders.find(id), // ctx has the user, thread, and request
+});
+```
+
+**3. Wire up Next.js.** `withLoom` turns `agents/` into a registry at `.loom/agents.ts` and keeps it current while you develop.
+
+```ts
+// next.config.ts
+import { withLoom } from "useloom/next/plugin";
+
+export default withLoom({});
+```
+
+```ts
+// app/api/agents/[name]/route.ts
+import { createRouteHandler } from "useloom/next";
+import { agents } from "@/.loom/agents";
+
+export const { GET, POST } = createRouteHandler(agents);
+```
+
+Add `.loom/` to your `.gitignore`.
+
+**4. Chat from the client.**
+
+```tsx
+"use client";
+import { useAgent } from "useloom/react";
+
+export function SupportChat() {
+  const { messages, sendMessage, status } = useAgent("support");
+  // render messages; call sendMessage({ text }) on submit
+}
+```
+
+Set `ANTHROPIC_API_KEY` in `.env.local`, run `next dev`, and you have a working agent.
+
+Not using Next.js? Run `npx loom dev` beside your dev server and `npx loom gen` before your build, then call `agent.fetch(request)` from any route.
+
+## Packages
+
+Loom ships as one package, `useloom`, with separate entry points. Anything you don't import is never bundled.
+
+| Import | Provides |
+| --- | --- |
+| `useloom` | `defineAgent`, `tool`, `connector`, `memoryStore` |
+| `useloom/next` | `createRouteHandler`: one route for every agent |
+| `useloom/next/plugin` | `withLoom`: registry generation inside `next dev` and `next build` |
+| `useloom/react` | `useAgent`: chat hook built on the AI SDK's `useChat` |
+| `useloom/supabase` | `supabaseTools`: Supabase connector |
+| `loom` (CLI) | `loom gen`, `loom dev` |
+
+## Resources
+
+| | |
+| --- | --- |
+| **Documentation** | Guides for agents, models, stores, and connectors: [`docs/content`](docs/content) |
+| **Example app** | A Next.js app with two agents, one on Anthropic and one on Google: [`examples/next`](examples/next) |
+| **Source** | The framework package: [`packages/useloom`](packages/useloom) |
+| **Changes** | Pending release notes: [`.changeset`](.changeset) |
+| **npm** | [`useloom`](https://www.npmjs.com/package/useloom) |
+
+## Contributing
+
+This repository is a pnpm workspace.
+
+```
+packages/useloom   the framework
+examples/next      example app (http://localhost:3001)
+docs               documentation site (Blume), served under /docs
+web                landing site (Next.js)
+```
+
+```bash
+pnpm install
+pnpm dev                          # landing site and docs
+pnpm dev:example                  # example app; add keys to examples/next/.env.local
+pnpm --filter useloom test        # framework tests
+pnpm --filter useloom typecheck
+```
+
+For a user-facing change to `useloom`, add a changeset with `pnpm changeset` and describe it. Releases use `pnpm version-packages` and `pnpm release`.
+
+## License
+
+MIT

@@ -1,0 +1,90 @@
+---
+title: Quickstart
+description: Install Loom, create an agent folder, and chat with it in the local playground.
+---
+
+:::note
+Loom is not published yet. This page describes the planned workflow.
+:::
+
+## Install
+
+```bash
+npm i useloom @ai-sdk/anthropic
+```
+
+Loom does not pick a model provider for you. Install the AI SDK provider you want to use.
+
+## Create an agent
+
+Create a folder under `agents/`. The folder name becomes the agent's name.
+
+```md agents/support/instructions.md
+You are a support agent for Acme. Answer questions about orders.
+Be brief. If you cannot find an order, say so.
+```
+
+```ts agents/support/agent.ts
+import { defineAgent } from "useloom";
+import { anthropic } from "@ai-sdk/anthropic";
+
+export default defineAgent({
+  model: anthropic("claude-sonnet-5-5"),
+});
+```
+
+## Add a tool
+
+Each file in `tools/` is one tool. The file name is the tool name.
+
+```ts agents/support/tools/lookup-order.ts
+import { tool } from "useloom";
+import { z } from "zod";
+
+export default tool({
+  description: "Look up an order by its id",
+  input: z.object({ id: z.string() }),
+  run: async ({ id }) => {
+    return { id, status: "shipped" };
+  },
+});
+```
+
+## Serve your agents
+
+Wrap your Next.js config with `withLoom`. It turns `agents/` into a registry at `.loom/agents.ts`, keeps it current while `next dev` runs, and writes it before `next build`:
+
+```ts next.config.ts
+import { withLoom } from "useloom/next/plugin";
+
+export default withLoom({
+  // your Next.js config
+});
+```
+
+Then add one route that serves every agent:
+
+```ts app/api/agents/[name]/route.ts
+import { createRouteHandler } from "useloom/next";
+import { agents } from "@/.loom/agents";
+
+export const { GET, POST } = createRouteHandler(agents);
+```
+
+Add `.loom/` to your `.gitignore`; it is regenerated every time.
+
+Not using Next.js? Run `npx loom dev` beside your dev server, and `npx loom gen` before your build.
+
+## Chat from the client
+
+```tsx app/support/page.tsx
+"use client";
+import { useAgent } from "useloom/react";
+
+export default function Support() {
+  const { messages, sendMessage } = useAgent("support");
+  // render messages, call sendMessage({ text }) on submit
+}
+```
+
+`useAgent` returns the AI SDK's `useChat` helpers, pointed at `/api/agents/support`.
