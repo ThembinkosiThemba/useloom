@@ -18,6 +18,8 @@ export interface PendingApproval {
   input: unknown;
 }
 
+const SERVER_THREAD_ID = "loom-server-render";
+
 export type ThreadUsage = Required<Pick<NonNullable<LoomMessageMetadata["usage"]>, "inputTokens" | "outputTokens" | "totalTokens">>;
 
 export interface UseAgentOptions {
@@ -44,8 +46,12 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
   const persist = options.persist !== false && options.threadId === undefined;
   const storageKey = `loom:thread:${name}`;
 
-  const [ownThreadId, setOwnThreadId] = useState(
-    () => (persist ? readStorage(storageKey) : undefined) ?? createThreadId(),
+  // No randomness on the server: prerendering (e.g. Next's cacheComponents) rejects it. The id is
+  // never rendered, so the browser creating its own on first render causes no hydration mismatch.
+  const [ownThreadId, setOwnThreadId] = useState(() =>
+    typeof window === "undefined"
+      ? SERVER_THREAD_ID
+      : ((persist ? readStorage(storageKey) : undefined) ?? createThreadId()),
   );
   const threadId = options.threadId ?? ownThreadId;
 

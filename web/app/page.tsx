@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AgentFiles } from "./_components/agent-files";
+import { AskLoom } from "./_components/ask-loom";
 import { CopyCommand } from "./_components/copy-command";
 
 const FEATURES = [
@@ -103,6 +104,17 @@ export default function Home() {
             The agent, its tools, the route and the UI that talks to it, in one
             project.
           </p>
+        </section>
+
+        <section id="ask" className="border-t border-border">
+          <div className="mx-auto max-w-3xl px-4 py-24 sm:px-6">
+            <h2 className="display text-3xl font-semibold sm:text-5xl">Ask Loom.</h2>
+            <p className="mt-4 mb-8 leading-relaxed text-muted">
+              A Loom agent that reads the docs to answer how to use Loom. One
+              agent folder, two tools, and the route and hook shown above.
+            </p>
+            <AskLoom />
+          </div>
         </section>
 
         <section className="border-t border-border">
