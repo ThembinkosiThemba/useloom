@@ -94,7 +94,8 @@ export default defineAgent({
 
   await writeFile(
     path.join(root, ".env.example"),
-    `# Copy to .env.local and add your key.\n${provider.env}=\n`,
+    `# Copy to .env.local and add your key.\n${provider.env}=\n\n` +
+      `# Needed in production if any tool requires approval (openssl rand -base64 32).\n# LOOM_APPROVAL_SECRET=\n`,
   );
 
   return { root, name };

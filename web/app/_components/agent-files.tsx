@@ -36,6 +36,7 @@ import { z } from "zod";
 export default tool({
   description: "Issue a refund for a late order",
   input: z.object({ orderId: z.string(), reason: z.string() }),
+  approval: true, // the user approves each refund before it runs
   run: async ({ orderId, reason }, ctx) => {
     // ctx.user is whoever is signed in to your app
     return payments.refund(orderId, { reason, by: ctx.user.id });

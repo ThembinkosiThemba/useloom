@@ -18,7 +18,8 @@ agents/support/
 
 - **An agent is a folder.** Drop files into `agents/` and each agent gets an HTTP endpoint and a client hook. No route boilerplate per agent.
 - **Any model.** Built on the [AI SDK](https://ai-sdk.dev). Every AI SDK provider works, and so does your own. Model calls never route through a service you didn't choose.
-- **Conversations that stick.** `sqliteStore()` saves every thread to a SQLite file, and `useAgent` restores it after a refresh or restart. Nothing to install.
+- **Approvals and usage built in.** Mark any tool `approval: true` and it waits for the user. Every reply carries its token usage, model, and timing.
+- **Conversations that stick. `sqliteStore()` saves every thread to a SQLite file, and `useAgent` restores it after a refresh or restart. Nothing to install.
 - **Your data, safely.** Connectors expose external systems as tools. The Supabase connector is allowlisted, read-only by default, and runs with the signed-in user's credentials so row level security applies.
 - **Web standards.** Every agent is a `Request → Response` handler, so it runs in Next.js, Hono, Bun, Deno, and edge runtimes.
 - **Small on purpose.** Retrieval, embeddings, evals, and workflow engines stay out of the core. Build them on top with the AI SDK.

@@ -32,7 +32,8 @@ export default function Page() {
 }
 
 function Chat({ name, hint }: { name: string; hint: string }) {
-  const { messages, sendMessage, status, error, newThread, isLoadingHistory } = useAgent(name);
+  const { messages, sendMessage, status, error, newThread, isLoadingHistory, approve, deny, usage } =
+    useAgent(name);
   const [input, setInput] = useState("");
   const busy = status === "submitted" || status === "streaming";
 
@@ -48,15 +49,30 @@ function Chat({ name, hint }: { name: string; hint: string }) {
                 <div key={i} className="tool">
                   {getToolName(part)}({JSON.stringify(part.input ?? {})}) → {part.state}
                   {part.state === "output-available" && <div>{JSON.stringify(part.output)}</div>}
+                  {part.state === "approval-requested" && !part.approval.isAutomatic && (
+                    <div>
+                      <button type="button" onClick={() => approve(part.approval.id)}>
+                        Approve
+                      </button>{" "}
+                      <button type="button" onClick={() => deny(part.approval.id)}>
+                        Deny
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             }
             return null;
           })}
+          {message.metadata?.usage?.totalTokens !== undefined && (
+            <div className="role">{message.metadata.usage.totalTokens} tokens</div>
+          )}
         </div>
       ))}
 
       {isLoadingHistory && <p className="role">Loading conversation…</p>}
+
+      {usage.totalTokens > 0 && <p className="role">This conversation: {usage.totalTokens} tokens</p>}
 
       {error && <p className="error">Something went wrong. Check the server logs.</p>}
 

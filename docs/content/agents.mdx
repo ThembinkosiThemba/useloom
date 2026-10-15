@@ -41,6 +41,8 @@ export default defineAgent({
 | `store` | Where threads are saved. See [Stores and connectors](/data). |
 | `auth` | Returns the signed-in user, or `null` to reject the request with `401`. |
 | `maxSteps` | Most model steps per request. Defaults to the AI SDK's 20. |
+| `approval` | Which tools need the user's approval, by name. See [Approvals](#approvals). |
+| `approvalSecret` | Signs approvals. Defaults to `LOOM_APPROVAL_SECRET`. |
 
 ## instructions.md
 
@@ -62,6 +64,32 @@ export default tool({
 ```
 
 `ctx` holds `user` (from `auth`, or `null`), `threadId`, `request`, and an `abortSignal`. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide.
+
+## Approvals
+
+Any tool can wait for the user's approval before it runs. Set it on the tool:
+
+```ts agents/support/tools/refund.ts
+export default tool({
+  description: "Refund an order",
+  input: z.object({ id: z.string() }),
+  approval: true, // or (input, ctx) => input.amount > 100
+  run: async ({ id }) => payments.refund(id),
+});
+```
+
+Or choose per agent, which covers connector tools too and overrides each tool's own setting:
+
+```ts agents/support/agent.ts
+defineAgent({
+  model,
+  approval: { refund: true, supabaseUpdate: true, lookupOrder: false },
+});
+```
+
+When a tool needs approval, the reply stops with that tool call waiting. `useAgent` lists it in `pendingApprovals`; call `approve(id)` or `deny(id, reason)` and the conversation continues by itself. A denied tool never runs, and the model is told it was denied.
+
+Approvals are signed so a client cannot forge one. Set `LOOM_APPROVAL_SECRET` to 32 or more random bytes (`openssl rand -base64 32`). In development Loom uses a temporary secret and warns; in production, a request that needs approval fails until the secret is set.
 
 ## The registry
 

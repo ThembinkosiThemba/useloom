@@ -1,8 +1,24 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import {
+  DefaultChatTransport,
+  getToolName,
+  isToolUIPart,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+} from "ai";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { LoomMessageMetadata, LoomUIMessage } from "./agent";
+
+/** A tool call waiting for the user to approve or deny it. */
+export interface PendingApproval {
+  approvalId: string;
+  toolCallId: string;
+  toolName: string;
+  input: unknown;
+}
+
+export type ThreadUsage = Required<Pick<NonNullable<LoomMessageMetadata["usage"]>, "inputTokens" | "outputTokens" | "totalTokens">>;
 
 export interface UseAgentOptions {
   /** Endpoint for the agent. Defaults to `/api/agents/<name>`. */
@@ -17,8 +33,11 @@ export interface UseAgentOptions {
 }
 
 /**
- * Chat with a Loom agent. Returns the AI SDK's `useChat` helpers, plus `threadId`,
- * `newThread()` to start over, and `isLoadingHistory` while a saved thread loads.
+ * Chat with a Loom agent. Returns the AI SDK's `useChat` helpers, plus:
+ * - `threadId`, `newThread()`, and `isLoadingHistory` for saved conversations
+ * - `pendingApprovals`, `approve(id)`, and `deny(id, reason)` for tools that need approval;
+ *   the conversation continues on its own once every pending call is answered
+ * - `usage`: token totals for the thread. Each assistant message's `metadata` has its own.
  */
 export function useAgent(name: string, options: UseAgentOptions = {}) {
   const api = options.api ?? `/api/agents/${encodeURIComponent(name)}`;
@@ -35,8 +54,12 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
   }, [persist, storageKey, ownThreadId]);
 
   const transport = useMemo(() => new DefaultChatTransport({ api }), [api]);
-  const chat = useChat({ id: threadId, transport });
-  const { setMessages } = chat;
+  const chat = useChat<LoomUIMessage>({
+    id: threadId,
+    transport,
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+  });
+  const { setMessages, addToolApprovalResponse, messages } = chat;
 
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   useEffect(() => {
@@ -57,16 +80,57 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
 
   const newThread = useCallback(() => setOwnThreadId(createThreadId()), []);
 
-  return { ...chat, threadId, newThread, isLoadingHistory };
+  const approve = useCallback(
+    (approvalId: string, reason?: string) => addToolApprovalResponse({ id: approvalId, approved: true, reason }),
+    [addToolApprovalResponse],
+  );
+  const deny = useCallback(
+    (approvalId: string, reason?: string) => addToolApprovalResponse({ id: approvalId, approved: false, reason }),
+    [addToolApprovalResponse],
+  );
+
+  const pendingApprovals = useMemo(() => findPendingApprovals(messages), [messages]);
+  const usage = useMemo(() => sumUsage(messages), [messages]);
+
+  return { ...chat, threadId, newThread, isLoadingHistory, pendingApprovals, approve, deny, usage };
+}
+
+export function findPendingApprovals(messages: LoomUIMessage[]): PendingApproval[] {
+  const pending: PendingApproval[] = [];
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (isToolUIPart(part) && part.state === "approval-requested" && !part.approval.isAutomatic) {
+        pending.push({
+          approvalId: part.approval.id,
+          toolCallId: part.toolCallId,
+          toolName: getToolName(part),
+          input: part.input,
+        });
+      }
+    }
+  }
+  return pending;
+}
+
+export function sumUsage(messages: LoomUIMessage[]): ThreadUsage {
+  const total = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  for (const message of messages) {
+    const usage = message.metadata?.usage;
+    if (!usage) continue;
+    total.inputTokens += usage.inputTokens ?? 0;
+    total.outputTokens += usage.outputTokens ?? 0;
+    total.totalTokens += usage.totalTokens ?? 0;
+  }
+  return total;
 }
 
 /** Fetches a saved thread. Agents without a store (404) or failed requests yield no messages. */
-export async function loadThread(api: string, threadId: string): Promise<UIMessage[]> {
+export async function loadThread(api: string, threadId: string): Promise<LoomUIMessage[]> {
   try {
     const separator = api.includes("?") ? "&" : "?";
     const res = await fetch(`${api}${separator}threadId=${encodeURIComponent(threadId)}`);
     if (!res.ok) return [];
-    const body = (await res.json()) as { messages?: UIMessage[] };
+    const body = (await res.json()) as { messages?: LoomUIMessage[] };
     return Array.isArray(body.messages) ? body.messages : [];
   } catch {
     return [];

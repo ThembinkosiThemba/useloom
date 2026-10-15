@@ -10,11 +10,25 @@ const saved: UIMessage[] = [
 ];
 
 let requests: string[];
+let posts: { id: string; messages: any[] }[];
 
 function serve(threads: Record<string, UIMessage[]>, status = 200) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push(JSON.parse(String(init.body)));
+        // A continuation like Loom's: the approved tool ran, so its call completes.
+        const chunks = [
+          { type: "start", messageId: "2" },
+          { type: "tool-output-available", toolCallId: "call-1", output: { refunded: "42" } },
+          { type: "finish" },
+        ];
+        const sse = [...chunks.map((c) => JSON.stringify(c)), "[DONE]"].map((c) => `data: ${c}\n\n`).join("");
+        return new Response(sse, {
+          headers: { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+        });
+      }
       const url = new URL(String(input), "http://localhost");
       requests.push(`${url.pathname}?${url.searchParams}`);
       if (status !== 200) return new Response("{}", { status });
@@ -25,6 +39,7 @@ function serve(threads: Record<string, UIMessage[]>, status = 200) {
 
 beforeEach(() => {
   requests = [];
+  posts = [];
   localStorage.clear();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -80,5 +95,60 @@ describe("useAgent", () => {
     await waitFor(() => expect(result.current.messages).toHaveLength(2));
     expect(requests).toEqual(["/agents/support?threadId=fixed"]);
     expect(localStorage.getItem("loom:thread:support")).toBeNull();
+  });
+
+  it("lists pending approvals and continues the conversation once one is answered", async () => {
+    const waiting = {
+      id: "2",
+      role: "assistant",
+      parts: [
+        {
+          type: "tool-refund",
+          toolCallId: "call-1",
+          state: "approval-requested",
+          input: { orderId: "42" },
+          approval: { id: "approval-1" },
+        },
+      ],
+    } as unknown as UIMessage;
+    localStorage.setItem("loom:thread:support", "thread-b");
+    serve({ "thread-b": [saved[0], waiting] });
+
+    const { result } = renderHook(() => useAgent("support"));
+    await waitFor(() => expect(result.current.pendingApprovals).toHaveLength(1));
+    expect(result.current.pendingApprovals[0]).toEqual({
+      approvalId: "approval-1",
+      toolCallId: "call-1",
+      toolName: "refund",
+      input: { orderId: "42" },
+    });
+
+    await act(async () => {
+      await result.current.approve("approval-1");
+    });
+
+    await waitFor(() => expect(result.current.pendingApprovals).toHaveLength(0));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(posts).toHaveLength(1);
+    const sentPart = posts[0].messages.at(-1).parts[0];
+    expect(sentPart.state).toBe("approval-responded");
+    expect(sentPart.approval).toMatchObject({ id: "approval-1", approved: true });
+    expect(posts[0].id).toBe("thread-b");
+  });
+
+  it("adds up token usage across the thread", async () => {
+    const withUsage = (id: string, total: number) =>
+      ({
+        id,
+        role: "assistant",
+        parts: [{ type: "text", text: "ok" }],
+        metadata: { usage: { inputTokens: total - 1, outputTokens: 1, totalTokens: total } },
+      }) as UIMessage;
+    localStorage.setItem("loom:thread:support", "thread-c");
+    serve({ "thread-c": [saved[0], withUsage("a", 10), withUsage("b", 5)] });
+
+    const { result } = renderHook(() => useAgent("support"));
+    await waitFor(() => expect(result.current.messages).toHaveLength(3));
+    expect(result.current.usage).toEqual({ inputTokens: 13, outputTokens: 2, totalTokens: 15 });
   });
 });

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useAgent } from "useloom/react";
 
 export default function Page() {
-  const { messages, sendMessage, status, error, newThread, isLoadingHistory } = useAgent("assistant");
+  const { messages, sendMessage, status, error, newThread, isLoadingHistory, approve, deny, usage } =
+    useAgent("assistant");
   const [input, setInput] = useState("");
   const busy = status === "submitted" || status === "streaming";
 
@@ -30,13 +31,28 @@ export default function Page() {
               return (
                 <div key={i} className="tool">
                   {getToolName(part)}({JSON.stringify(part.input ?? {})}) → {part.state}
+                  {part.state === "approval-requested" && !part.approval.isAutomatic && (
+                    <div>
+                      <button type="button" onClick={() => approve(part.approval.id)}>
+                        Approve
+                      </button>{" "}
+                      <button type="button" onClick={() => deny(part.approval.id)}>
+                        Deny
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             }
             return null;
           })}
+          {message.metadata?.usage?.totalTokens !== undefined && (
+            <div className="role">{message.metadata.usage.totalTokens} tokens</div>
+          )}
         </div>
       ))}
+
+      {usage.totalTokens > 0 && <p className="role">This conversation: {usage.totalTokens} tokens</p>}
 
       {error && <p className="error">Something went wrong. Check the server logs.</p>}
 

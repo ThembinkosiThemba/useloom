@@ -9,7 +9,7 @@ const FEATURES = [
   },
   {
     title: "Agents that know who's asking",
-    body: "Every tool runs with the signed-in user, the thread and the request in hand. Threads are scoped per user, so one person's conversation never leaks to another.",
+    body: "Every tool runs with the signed-in user, the thread and the request in hand. Mark a tool approval: true and it waits for the user to approve before it runs.",
   },
   {
     title: "Conversations that stick",
@@ -43,6 +43,7 @@ const INCLUDED = [
   "React chat hook",
   "Saved threads in SQLite",
   "Per-user threads and auth",
+  "Tool approvals",
   "Data connectors",
   "Agent folders and codegen",
 ];

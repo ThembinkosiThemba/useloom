@@ -28,6 +28,8 @@ export interface SupabaseToolsOptions {
   maxRows?: number;
   /** Tool name prefix. Default "supabase", giving supabaseQuery, supabaseInsert, supabaseUpdate. */
   prefix?: string;
+  /** Ask the user before every insert and update. Default true. */
+  approveWrites?: boolean;
 }
 
 const READ_OPERATORS = ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in"] as const;
@@ -56,6 +58,7 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
   const writable = names.filter((name) => tables[name].write);
   const maxRows = options.maxRows ?? 50;
   const prefix = options.prefix ?? "supabase";
+  const approval = options.approveWrites ?? true;
 
   const checkColumns = (table: string, columns: string[]) => {
     const allowed = tables[table].columns;
@@ -108,6 +111,7 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
 
     tools[`${prefix}Insert`] = tool({
       description: `Insert rows. Writable tables: ${writable.join(", ")}.`,
+      approval,
       input: z.object({ table: writeTable, rows: z.array(values).min(1).max(MAX_WRITE_ROWS) }),
       run: async ({ table, rows }, ctx) => {
         const problem = checkColumns(table, rows.flatMap((row) => Object.keys(row)));
@@ -120,6 +124,7 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
 
     tools[`${prefix}Update`] = tool({
       description: `Update rows matching every filter. Writable tables: ${writable.join(", ")}.`,
+      approval,
       input: z.object({
         table: writeTable,
         values,
