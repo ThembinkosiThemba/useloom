@@ -2,6 +2,8 @@ node_modules/
 .next/
 dist/
 .blume/
+.blume-verify/
+.vercel/
 .loom/
 .turbo/
 *.tsbuildinfo
