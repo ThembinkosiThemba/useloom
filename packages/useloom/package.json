@@ -1,8 +1,18 @@
 {
   "name": "useloom",
-  "version": "0.0.0",
-  "description": "The full-stack framework for AI agents. Markdown for instructions, TypeScript for tools.",
+  "version": "0.1.0",
+  "description": "The full-stack framework for AI agents: agent runtime, route handler, React hook, and data connectors on the AI SDK.",
   "license": "MIT",
+  "author": "Thembinkosi Mkhonta",
+  "homepage": "https://loom.mkhonta.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ThembinkosiThemba/useloom.git",
+    "directory": "packages/useloom"
+  },
+  "bugs": {
+    "url": "https://github.com/ThembinkosiThemba/useloom/issues"
+  },
   "type": "module",
   "bin": {
     "loom": "./dist/cli.mjs"
@@ -38,7 +48,10 @@
     "agents",
     "ai-sdk",
     "framework",
-    "llm"
+    "llm",
+    "nextjs",
+    "react",
+    "supabase"
   ],
   "scripts": {
     "build": "tsdown",
@@ -78,5 +91,8 @@
     "typescript": "^5.9.3",
     "vitest": "^5.0.4",
     "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

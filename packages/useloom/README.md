@@ -1,0 +1,76 @@
+# useloom
+
+**The full-stack framework for AI agents.** The agent on your server, the chat in your UI, and your data in between, acting with your users' permissions. Built on the [AI SDK](https://ai-sdk.dev), on any model.
+
+> Loom is in early development. APIs may change before 1.0.
+
+```bash
+npm i useloom ai @ai-sdk/react @ai-sdk/anthropic zod
+```
+
+## Quick start (Next.js)
+
+```ts
+// agents/support/agent.ts
+import { anthropic } from "@ai-sdk/anthropic";
+import { defineAgent } from "useloom";
+
+export default defineAgent({
+  model: anthropic("claude-sonnet-5-5"),
+  instructions: "You are the support agent for Acme.",
+});
+```
+
+```ts
+// agents/support/tools/lookup-order.ts — the file name becomes the tool name
+import { tool } from "useloom";
+import { z } from "zod";
+
+export default tool({
+  description: "Look up an order by its id",
+  input: z.object({ id: z.string() }),
+  run: async ({ id }, ctx) => db.orders.find(id), // ctx has the user, thread, and request
+});
+```
+
+```ts
+// next.config.ts
+import { withLoom } from "useloom/next/plugin";
+export default withLoom({});
+```
+
+```ts
+// app/api/agents/[name]/route.ts
+import { createRouteHandler } from "useloom/next";
+import { agents } from "@/.loom/agents";
+export const { GET, POST } = createRouteHandler(agents);
+```
+
+```tsx
+// any client component
+import { useAgent } from "useloom/react";
+const { messages, sendMessage, status } = useAgent("support");
+```
+
+Add `.loom/` to `.gitignore`. Not using Next.js? Run `npx loom dev` beside your dev server and `npx loom gen` before your build.
+
+## Entry points
+
+| Import | Provides |
+| --- | --- |
+| `useloom` | `defineAgent`, `tool`, `connector`, `memoryStore` |
+| `useloom/next` | `createRouteHandler` |
+| `useloom/next/plugin` | `withLoom` |
+| `useloom/react` | `useAgent` |
+| `useloom/supabase` | `supabaseTools` |
+| `loom` (CLI) | `loom gen`, `loom dev` |
+
+## Links
+
+- [Documentation](https://loom.mkhonta.com/docs)
+- [Quickstart](https://loom.mkhonta.com/docs/quickstart)
+- [Repository and example app](https://github.com/ThembinkosiThemba/useloom)
+
+## License
+
+MIT

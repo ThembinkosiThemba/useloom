@@ -15,21 +15,6 @@ defineAgent({ model: openai("gpt-5") });
 
 A model is anything that implements the AI SDK's language model specification. That includes community providers, self-hosted endpoints that speak the OpenAI format, and providers you write yourself.
 
-## Model strings
+## Why not model strings?
 
-For brevity, you can register providers once in `loom.config.ts` and refer to models by string:
-
-```ts loom.config.ts
-import { defineConfig } from "useloom";
-import { anthropic } from "@ai-sdk/anthropic";
-
-export default defineConfig({
-  providers: { anthropic },
-});
-```
-
-```ts
-defineAgent({ model: "anthropic:claude-sonnet-5-5" });
-```
-
-A string resolves only through providers you registered. If the provider is missing, Loom throws at startup instead of falling back to a hosted gateway.
+Passing a string such as `"anthropic/claude-sonnet-5-5"` throws. In the AI SDK, a bare string can be resolved through a hosted gateway; Loom makes the provider explicit so every model call goes where you can see it.

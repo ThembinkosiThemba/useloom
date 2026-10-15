@@ -113,7 +113,8 @@ Loom ships as one package, `useloom`, with separate entry points. Anything you d
 
 | | |
 | --- | --- |
-| **Documentation** | Guides for agents, models, stores, and connectors: [`docs/content`](docs/content) |
+| **Documentation** | [loom.mkhonta.com/docs](https://loom.mkhonta.com/docs) (source in [`docs/content`](docs/content)) |
+| **Quickstart** | [loom.mkhonta.com/docs/quickstart](https://loom.mkhonta.com/docs/quickstart) |
 | **Example app** | A Next.js app with two agents, one on Anthropic and one on Google: [`examples/next`](examples/next) |
 | **Source** | The framework package: [`packages/useloom`](packages/useloom) |
 | **Changes** | Pending release notes: [`.changeset`](.changeset) |
@@ -138,8 +139,8 @@ pnpm --filter useloom test        # framework tests
 pnpm --filter useloom typecheck
 ```
 
-For a user-facing change to `useloom`, add a changeset with `pnpm changeset` and describe it. Releases use `pnpm version-packages` and `pnpm release`.
+Common tasks live in the `Makefile`; run `make` to list them. Releases are one command, for example `make release-minor MSG="Add the MCP connector"`: it records the changelog entry, bumps the version, runs the checks, publishes to npm, and tags the release.
 
 ## License
 
-MIT
+[MIT](LICENSE)

@@ -62,7 +62,7 @@ export default function Home() {
             <a href="/docs/quickstart" className="transition-colors hover:text-foreground">
               Quickstart
             </a>
-            <a href="https://github.com" className="transition-colors hover:text-foreground">
+            <a href="https://github.com/ThembinkosiThemba/useloom" className="transition-colors hover:text-foreground">
               GitHub
             </a>
           </div>

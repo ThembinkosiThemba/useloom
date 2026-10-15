@@ -13,7 +13,7 @@ Loom is a full-stack TypeScript framework for building AI agents on the AI SDK. 
 
 ## Commands
 
-Run from the repo root with pnpm:
+`make` lists common tasks (dev, check, release, rollback). Or run from the repo root with pnpm:
 
 - `pnpm dev` — web (http://localhost:3000) and docs together
 - `pnpm dev:web`, `pnpm dev:docs` — one at a time

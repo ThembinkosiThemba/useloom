@@ -3,46 +3,88 @@ title: Agents
 description: An agent is a folder. Learn what each file does and how Loom turns the folder into an endpoint.
 ---
 
-Every folder in `agents/` is an agent.
+Every folder in `agents/` is an agent. The folder name is the agent's name and its URL: `agents/support` is served at `/api/agents/support`.
 
 ```
 agents/support/
-  instructions.md     system instructions, plain markdown
-  agent.ts            model, connectors, store
-  tools/*.ts          one tool per file
-  skills/*.md         playbooks the agent loads when relevant
+  instructions.md     system instructions, plain markdown (optional)
+  agent.ts            model, auth, connectors, store (required)
+  tools/*.ts          one tool per file (optional)
 ```
 
-Only `instructions.md` and a model are required. Everything else is optional.
+Folders and tool files whose names start with `_` are skipped, so you can keep drafts and shared helpers beside your agents.
+
+## agent.ts
+
+Default-export `defineAgent()`. Only `model` is required.
+
+```ts
+import { anthropic } from "@ai-sdk/anthropic";
+import { defineAgent, memoryStore } from "useloom";
+import { supabaseTools } from "useloom/supabase";
+
+export default defineAgent({
+  model: anthropic("claude-sonnet-5-5"),
+  auth: (request) => getUser(request),
+  connectors: [supabaseTools({ client: ({ request }) => supabaseFor(request), tables: ["orders"] })],
+  store: memoryStore(),
+});
+```
+
+| Option | Does |
+| --- | --- |
+| `model` | Any AI SDK language model instance. See [Models](/models). |
+| `instructions` | System instructions, if you don't use `instructions.md`. Set one or the other, not both. |
+| `tools` | Tools defined inline, in addition to `tools/`. |
+| `connectors` | Tool bundles for external systems. See [Stores and connectors](/data). |
+| `store` | Where threads are saved. See [Stores and connectors](/data). |
+| `auth` | Returns the signed-in user, or `null` to reject the request with `401`. |
+| `maxSteps` | Most model steps per request. Defaults to the AI SDK's 20. |
 
 ## instructions.md
 
 The agent's system instructions. Write them as you would brief a colleague. Loom passes the file to the model as-is.
 
-## agent.ts
+## tools/
+
+Each file default-exports a `tool()`. The file name becomes the tool name in camelCase: `tools/lookup-order.ts` is `lookupOrder`.
 
 ```ts
-import { defineAgent } from "useloom";
-import { anthropic } from "@ai-sdk/anthropic";
-import { supabaseTools, supabaseStore } from "useloom/supabase";
+import { tool } from "useloom";
+import { z } from "zod";
 
-export default defineAgent({
-  model: anthropic("claude-sonnet-5-5"),
-  connectors: [supabaseTools({ tables: ["orders", "products"] })],
-  store: supabaseStore(),
+export default tool({
+  description: "Look up an order by its id",
+  input: z.object({ id: z.string() }),
+  run: async ({ id }, ctx) => db.orders.find(id, { for: ctx.user }),
 });
 ```
 
-## tools/
+`ctx` holds `user` (from `auth`, or `null`), `threadId`, `request`, and an `abortSignal`. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide.
 
-Each file default-exports a `tool()`. Input schemas use Zod, and the tool receives a context with the current user and thread.
+## The registry
+
+Loom turns `agents/` into a registry at `.loom/agents.ts`, which imports each `agent.ts` and tool and inlines `instructions.md`. In Next.js, `withLoom` keeps it current; elsewhere, run `loom dev` while developing and `loom gen` before you build. Add `.loom/` to your `.gitignore`.
+
+Always serve agents from the registry. Importing `agent.ts` directly skips the folder's `instructions.md` and `tools/`.
 
 ## Serving
 
-Every agent exposes a web-standard handler, `agent.fetch(request)`, so it mounts anywhere that speaks `Request` and `Response`:
+Each agent has a web-standard handler, `agent.fetch(request)`. `POST` with `{ id, messages }` streams a reply; `GET ?threadId=` returns a saved thread when the agent has a store.
 
-```ts app/api/agents/support/route.ts
-import support from "@/agents/support/agent";
+In Next.js, one route serves every agent:
 
-export const POST = (req: Request) => support.fetch(req);
+```ts app/api/agents/[name]/route.ts
+import { createRouteHandler } from "useloom/next";
+import { agents } from "@/.loom/agents";
+
+export const { GET, POST } = createRouteHandler(agents);
+```
+
+Anywhere else that speaks `Request` and `Response`:
+
+```ts
+import { agents } from "./.loom/agents";
+
+app.post("/api/agents/:name", (c) => agents[c.req.param("name")].fetch(c.req.raw));
 ```
