@@ -83,10 +83,12 @@ version: ## Apply pending changesets (bumps version, writes CHANGELOG)
 	pnpm changeset version
 	pnpm install --lockfile-only
 
+# Builds with npm inside the package: pnpm would first install the whole workspace, which fails
+# while an app (like web) already depends on the version being published.
 publish: guard-clean ## Publish the current version to npm, tag it, and push
 	@v=$(CURRENT); \
 	  if npm view $(PKG)@$$v version >/dev/null 2>&1; then echo "$(PKG)@$$v is already on npm."; exit 1; fi; \
-	  $(MAKE) --no-print-directory build; \
+	  (cd $(PKG_DIR) && npm run build); \
 	  echo "Publishing $(PKG)@$$v (npm will ask you to approve in the browser)..."; \
 	  (cd $(PKG_DIR) && npm publish --access public); \
 	  git tag "$(PKG)@$$v"; \
