@@ -5,30 +5,35 @@ import { Highlight } from "./highlight";
 
 const FILES = [
   {
-    path: "instructions.md",
+    path: "agents/support/instructions.md",
     lang: "md",
     code: `You are the support agent for Acme.
 
-Answer questions about orders and products.
 Look orders up before answering; never guess a status.
-Keep replies short. Offer a refund only when an
-order is more than 10 days late.`,
+Offer a refund only when an order is more than
+10 days late. Keep replies short.`,
   },
   {
-    path: "agent.ts",
+    path: "agents/support/agent.ts",
     lang: "ts",
-    code: `import { defineAgent } from "useloom";
-import { anthropic } from "@ai-sdk/anthropic";
-import { supabaseTools, supabaseStore } from "useloom/supabase";
+    code: `import { anthropic } from "@ai-sdk/anthropic";
+import { defineAgent } from "useloom";
+import { supabaseTools } from "useloom/supabase";
+import { getUser, supabaseFor } from "@/lib/auth";
 
 export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
-  connectors: [supabaseTools({ tables: ["orders", "products"] })],
-  store: supabaseStore(),
+  auth: (request) => getUser(request),
+  connectors: [
+    supabaseTools({
+      client: ({ request }) => supabaseFor(request), // the user's session
+      tables: ["orders", "products"],
+    }),
+  ],
 });`,
   },
   {
-    path: "tools/refund.ts",
+    path: "agents/support/tools/refund.ts",
     lang: "ts",
     code: `import { tool } from "useloom";
 import { z } from "zod";
@@ -43,15 +48,30 @@ export default tool({
 });`,
   },
   {
-    path: "app/chat.tsx",
+    path: "app/api/agents/[name]/route.ts",
+    lang: "ts",
+    code: `import { createRouteHandler } from "useloom/next";
+import { agents } from "@/.loom/agents";
+
+// One route serves every agent in agents/.
+export const { GET, POST } = createRouteHandler(agents);`,
+  },
+  {
+    path: "app/support/chat.tsx",
     lang: "tsx",
     code: `"use client";
 import { useAgent } from "useloom/react";
-import { Chat } from "@/components/loom/chat";
 
-export default function Support() {
-  const agent = useAgent("support");
-  return <Chat agent={agent} />;
+export function SupportChat() {
+  const { messages, sendMessage, status } = useAgent("support");
+
+  return (
+    <Chat
+      messages={messages}
+      busy={status === "streaming"}
+      onSend={(text) => sendMessage({ text })}
+    />
+  );
 }`,
   },
 ] as const;
@@ -61,12 +81,12 @@ export function AgentFiles() {
   const file = FILES[active];
 
   return (
-    <div className="grid overflow-hidden rounded-xl border border-border bg-code md:grid-cols-[220px_1fr]">
+    <div className="grid overflow-hidden rounded-xl border border-border bg-code md:grid-cols-[280px_1fr]">
       <div className="border-b border-border p-3 font-mono text-[13px] md:border-r md:border-b-0">
-        <p className="px-2 pb-2 text-muted">agents/support/</p>
+        <p className="px-2 pb-2 text-muted">your-app/</p>
         <ul
           role="tablist"
-          aria-label="Agent files"
+          aria-label="Project files"
           className="flex flex-wrap gap-1 md:flex-col"
         >
           {FILES.map((f, i) => (

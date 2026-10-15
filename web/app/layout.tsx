@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Loom — the full-stack framework for AI agents",
   description:
-    "Markdown for instructions, TypeScript for tools. Loom handles the server, streaming UI, storage and playground, on any model, deployed anywhere.",
+    "The agent on your server, the chat in your UI, and your data in between, acting with your users' permissions. One package, on any model, inside the app you already have.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

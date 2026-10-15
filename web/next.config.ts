@@ -4,12 +4,7 @@ import type { NextConfig } from "next";
 const DOCS_URL = process.env.DOCS_URL ?? "http://localhost:4321";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  experimental: {
-    agentFeedback: true,
-  },
   cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
