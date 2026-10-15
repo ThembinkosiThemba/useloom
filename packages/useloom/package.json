@@ -15,7 +15,7 @@
   },
   "type": "module",
   "bin": {
-    "loom": "./dist/cli.mjs"
+    "loom": "./bin/loom.mjs"
   },
   "exports": {
     ".": {
@@ -41,7 +41,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "keywords": [
     "ai",
