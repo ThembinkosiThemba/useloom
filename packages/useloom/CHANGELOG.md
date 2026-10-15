@@ -1,5 +1,11 @@
 # useloom
 
+## 0.4.0
+
+### Minor Changes
+
+- Add tool approvals and per-reply usage metadata
+
 ## 0.3.0
 
 ### Minor Changes
