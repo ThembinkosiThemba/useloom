@@ -1,17 +1,37 @@
 ---
 title: Quickstart
-description: Install Loom, create an agent folder, serve it from Next.js, and chat with it from React.
+description: Create a new Loom app in one command, or add Loom to an existing Next.js app.
 ---
 
-## Install
+## Create a new app
 
 ```bash
-npm i useloom @ai-sdk/anthropic
+npx useloom@latest create my-app
+```
+
+It asks for a model provider (Anthropic, OpenAI, or Google), creates a Next.js app with one agent, a chat page, and the route that serves it, and installs dependencies. Then:
+
+```bash
+cd my-app
+cp .env.example .env.local   # add your API key
+npm run dev
+```
+
+Skip the prompts with `--provider openai --yes`; add `--no-install` or `--no-git` to skip those steps.
+
+## Add Loom to an existing app
+
+The rest of this page sets up the same thing by hand.
+
+### Install
+
+```bash
+npm i useloom ai @ai-sdk/react @ai-sdk/anthropic zod
 ```
 
 Loom does not pick a model provider for you. Install the AI SDK provider you want to use.
 
-## Create an agent
+### Create an agent
 
 Create a folder under `agents/`. The folder name becomes the agent's name.
 
@@ -29,7 +49,7 @@ export default defineAgent({
 });
 ```
 
-## Add a tool
+### Add a tool
 
 Each file in `tools/` is one tool. The file name is the tool name.
 
@@ -46,7 +66,7 @@ export default tool({
 });
 ```
 
-## Serve your agents
+### Serve your agents
 
 Wrap your Next.js config with `withLoom`. It turns `agents/` into a registry at `.loom/agents.ts`, keeps it current while `next dev` runs, and writes it before `next build`:
 
@@ -71,7 +91,7 @@ Add `.loom/` to your `.gitignore`; it is regenerated every time.
 
 Not using Next.js? Run `npx loom dev` beside your dev server, and `npx loom gen` before your build.
 
-## Chat from the client
+### Chat from the client
 
 ```tsx app/support/page.tsx
 "use client";

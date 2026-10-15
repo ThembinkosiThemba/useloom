@@ -2,7 +2,7 @@
 
 **The full-stack framework for AI agents.** Markdown for instructions, TypeScript for tools. Loom handles the server, streaming, storage, and data access, on any model, deployed anywhere.
 
-[![npm](https://img.shields.io/npm/v/useloom)](https://www.npmjs.com/package/useloom)
+[![npm](https://img.shields.io/npm/v/useloom)](https://www.npmjs.com/package/useloom) [![CI](https://github.com/ThembinkosiThemba/useloom/actions/workflows/ci.yml/badge.svg)](https://github.com/ThembinkosiThemba/useloom/actions/workflows/ci.yml)
 
 ```
 agents/support/
@@ -24,7 +24,25 @@ agents/support/
 
 ## Quick start
 
-These steps use Next.js. Install Loom, the AI SDK, and the provider you want:
+Create a new app:
+
+```bash
+npx useloom@latest create my-app
+```
+
+It asks for a model provider (Anthropic, OpenAI, or Google), creates a Next.js app with one agent, a chat page, and the route that serves it, and installs dependencies. Then:
+
+```bash
+cd my-app
+cp .env.example .env.local   # add your API key
+npm run dev
+```
+
+Skip the prompts with `--provider openai --yes`; add `--no-install` or `--no-git` to skip those steps.
+
+### Add Loom to an existing Next.js app
+
+Install Loom, the AI SDK, and the provider you want:
 
 ```bash
 npm i useloom ai @ai-sdk/react @ai-sdk/anthropic zod
@@ -107,7 +125,7 @@ Loom ships as one package, `useloom`, with separate entry points. Anything you d
 | `useloom/next/plugin` | `withLoom`: registry generation inside `next dev` and `next build` |
 | `useloom/react` | `useAgent`: chat hook built on the AI SDK's `useChat` |
 | `useloom/supabase` | `supabaseTools`: Supabase connector |
-| `loom` (CLI) | `loom gen`, `loom dev` |
+| `loom` (CLI) | `loom create`, `loom gen`, `loom dev` |
 
 ## Resources
 

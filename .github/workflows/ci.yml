@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  framework:
+    name: Framework
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter useloom typecheck
+      - run: pnpm --filter useloom test
+      - run: pnpm --filter useloom build
+
+  apps:
+    name: Apps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter useloom build
+      - name: Example app
+        run: pnpm --filter example-next typecheck && pnpm --filter example-next build
+      - name: Starter template
+        run: pnpm --filter loom-starter typecheck && pnpm --filter loom-starter build
+      - name: Landing site
+        run: pnpm --filter web build
+      - name: Docs
+        run: pnpm --filter docs build
+
+  scaffold:
+    name: loom create (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [anthropic, openai, google]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter useloom build
+      - name: Pack this commit's useloom
+        working-directory: packages/useloom
+        run: echo "TARBALL=$(pwd)/$(npm pack --silent)" >> "$GITHUB_ENV"
+      - name: Create an app
+        run: node packages/useloom/dist/cli.mjs create "$RUNNER_TEMP/app" --provider ${{ matrix.provider }} --yes --no-install --no-git
+      - name: Install, typecheck, and build it
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npm pkg set "dependencies.useloom=file:$TARBALL"
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm run build

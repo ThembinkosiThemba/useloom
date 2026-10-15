@@ -4,11 +4,19 @@
 
 > Loom is in early development. APIs may change before 1.0.
 
+Create a new app:
+
+```bash
+npx useloom@latest create my-app
+```
+
+Or add Loom to an existing Next.js app:
+
 ```bash
 npm i useloom ai @ai-sdk/react @ai-sdk/anthropic zod
 ```
 
-## Quick start (Next.js)
+## Quick start (existing Next.js app)
 
 ```ts
 // agents/support/agent.ts
@@ -63,7 +71,7 @@ Add `.loom/` to `.gitignore`. Not using Next.js? Run `npx loom dev` beside your 
 | `useloom/next/plugin` | `withLoom` |
 | `useloom/react` | `useAgent` |
 | `useloom/supabase` | `supabaseTools` |
-| `loom` (CLI) | `loom gen`, `loom dev` |
+| `loom` (CLI) | `loom create`, `loom gen`, `loom dev` |
 
 ## Links
 
