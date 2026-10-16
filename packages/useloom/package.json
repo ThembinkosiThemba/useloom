@@ -15,7 +15,7 @@
   },
   "type": "module",
   "bin": {
-    "loom": "./bin/loom.mjs"
+    "loom": "bin/loom.mjs"
   },
   "exports": {
     ".": {
