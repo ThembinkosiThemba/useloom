@@ -99,14 +99,19 @@ Install `@supabase/supabase-js` (or `@supabase/ssr`) yourself; Loom does not bun
 
 ## Your own connectors
 
-A connector is a named set of tools. Use `connector()` to package your own:
+A connector is a named set of AI SDK tools, with optional approval defaults. Use `connector()` to package your own:
 
 ```ts
 import { connector, tool } from "useloom";
 
-export const billing = connector("billing", {
-  getInvoice: tool({ description: "...", input, run }),
-});
+export const billing = connector(
+  "billing",
+  {
+    getInvoice: tool({ description: "...", inputSchema, execute }),
+    refundInvoice: tool({ description: "...", inputSchema, execute }),
+  },
+  { approval: { refundInvoice: true } }, // agents can override this in their own `approval`
+);
 ```
 
 Tool names must be unique across an agent's `tools/`, `agent.ts`, and connectors. Loom throws at startup when two collide.

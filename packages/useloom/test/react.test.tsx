@@ -10,7 +10,7 @@ const saved: UIMessage[] = [
 ];
 
 let requests: string[];
-let posts: { id: string; messages: any[] }[];
+let posts: { id: string; message?: any; messages?: any[] }[];
 
 function serve(threads: Record<string, UIMessage[]>, status = 200) {
   vi.stubGlobal(
@@ -130,10 +130,26 @@ describe("useAgent", () => {
     await waitFor(() => expect(result.current.pendingApprovals).toHaveLength(0));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(posts).toHaveLength(1);
-    const sentPart = posts[0].messages.at(-1).parts[0];
+    // The agent stores threads, so only the answered message is sent.
+    expect(posts[0].messages).toBeUndefined();
+    const sentPart = posts[0].message.parts[0];
     expect(sentPart.state).toBe("approval-responded");
     expect(sentPart.approval).toMatchObject({ id: "approval-1", approved: true });
     expect(posts[0].id).toBe("thread-b");
+  });
+
+  it("sends the whole conversation when the agent has no store", async () => {
+    serve({}, 404);
+    const { result } = renderHook(() => useAgent("support"));
+    await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+    await act(async () => {
+      await result.current.sendMessage({ text: "Hello" });
+    });
+
+    expect(posts[0].message).toBeUndefined();
+    expect(posts[0].messages).toHaveLength(1);
+    expect(posts[0].messages![0].parts[0]).toMatchObject({ type: "text", text: "Hello" });
   });
 
   it("adds up token usage across the thread", async () => {

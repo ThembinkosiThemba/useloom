@@ -167,8 +167,8 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
       useloom:
-        specifier: ^0.5.0
-        version: 0.5.0(@ai-sdk/react@4.0.143(react@19.3.0)(zod@4.6.7))(@supabase/supabase-js@2.117.3)(ai@7.0.140(zod@4.6.7))(react@19.3.0)(zod@4.6.7)
+        specifier: ^0.5.1
+        version: 0.5.1(@ai-sdk/react@4.0.143(react@19.3.0)(zod@4.6.7))(@supabase/supabase-js@2.117.3)(ai@7.0.140(zod@4.6.7))(react@19.3.0)(zod@4.6.7)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -5762,8 +5762,8 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  useloom@0.5.0:
-    resolution: {integrity: sha512-7QqeKWOEXcRvKYC+gedeFhNg+KUYfyRXeHADc2hopHU/Byvq85qVQAxYb6DZ2Bhz+8hqzQ/Qm8vaggu6GVIVew==}
+  useloom@0.5.1:
+    resolution: {integrity: sha512-vq2h8u5zPsBAhsCV3DgbpWJ3cTT6MMDLsm8ZZYRvEiDwp0JreI7sHrKHQKXh3vpBmmK9tT+ADcnU6M6i23ql9w==}
     engines: {node: '>=20.16'}
     hasBin: true
     peerDependencies:
@@ -12157,7 +12157,7 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  useloom@0.5.0(@ai-sdk/react@4.0.143(react@19.3.0)(zod@4.6.7))(@supabase/supabase-js@2.117.3)(ai@7.0.140(zod@4.6.7))(react@19.3.0)(zod@4.6.7):
+  useloom@0.5.1(@ai-sdk/react@4.0.143(react@19.3.0)(zod@4.6.7))(@supabase/supabase-js@2.117.3)(ai@7.0.140(zod@4.6.7))(react@19.3.0)(zod@4.6.7):
     dependencies:
       ai: 7.0.140(zod@4.6.7)
     optionalDependencies:

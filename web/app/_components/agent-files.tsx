@@ -25,6 +25,7 @@ export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
   auth: (request) => getUser(request), // threads are scoped per user
   store: sqliteStore("data/loom.db"),  // conversations survive restarts
+  approval: { refund: true },          // the user approves each refund first
 });`,
   },
   {
@@ -35,11 +36,10 @@ import { z } from "zod";
 
 export default tool({
   description: "Issue a refund for a late order",
-  input: z.object({ orderId: z.string(), reason: z.string() }),
-  approval: true, // the user approves each refund before it runs
-  run: async ({ orderId, reason }, ctx) => {
-    // ctx.user is whoever is signed in to your app
-    return payments.refund(orderId, { reason, by: ctx.user.id });
+  inputSchema: z.object({ orderId: z.string(), reason: z.string() }),
+  execute: async ({ orderId, reason }, { context }) => {
+    // context.user is whoever is signed in to your app
+    return payments.refund(orderId, { reason, by: context.user.id });
   },
 });`,
   },

@@ -1,5 +1,6 @@
-import { simulateReadableStream } from "ai";
+import { readUIMessageStream, simulateReadableStream, type UIMessageChunk } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
+import type { LoomUIMessage } from "../src/index";
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
@@ -33,4 +34,36 @@ export function replyWith(text: string, call?: { tool: string; input: unknown })
       return callTool ? toolCall(call.tool, call.input) : textReply(text);
     },
   });
+}
+
+/**
+ * Reads a streamed reply into the final assistant message, as the browser would. A reply after an
+ * approval continues the existing assistant message, so pass that message in.
+ */
+export async function reply(res: Response, continuing?: LoomUIMessage): Promise<LoomUIMessage> {
+  const chunks = (await res.text())
+    .split("\n")
+    .filter((line) => line.startsWith("data: {"))
+    .map((line) => JSON.parse(line.slice(6)) as UIMessageChunk);
+  const stream = new ReadableStream<UIMessageChunk>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+  let last: LoomUIMessage | undefined;
+  for await (const message of readUIMessageStream<LoomUIMessage>({ stream, message: continuing })) last = message;
+  return last!;
+}
+
+/** Answers every pending approval, exactly as useChat's addToolApprovalResponse does. */
+export function answer(message: LoomUIMessage, approved: boolean): LoomUIMessage {
+  return {
+    ...message,
+    parts: message.parts.map((part: any) =>
+      part.state === "approval-requested"
+        ? { ...part, state: "approval-responded", approval: { ...part.approval, approved } }
+        : part,
+    ),
+  };
 }

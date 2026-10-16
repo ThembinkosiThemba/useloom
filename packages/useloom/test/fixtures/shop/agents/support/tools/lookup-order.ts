@@ -3,6 +3,6 @@ import { z } from "zod";
 
 export default tool({
   description: "Look up an order",
-  input: z.object({ id: z.string() }),
-  run: async ({ id }) => ({ id, status: "shipped" }),
+  inputSchema: z.object({ id: z.string() }),
+  execute: async ({ id }) => ({ id, status: "shipped" }),
 });

@@ -36,7 +36,7 @@ export default defineAgent({
 | --- | --- |
 | `model` | Any AI SDK language model instance. See [Models](/models). |
 | `instructions` | System instructions, if you don't use `instructions.md`. Set one or the other, not both. |
-| `tools` | Tools defined inline, in addition to `tools/`. |
+| `tools` | AI SDK tools defined inline, in addition to `tools/`. |
 | `connectors` | Tool bundles for external systems. See [Stores and connectors](/data). |
 | `store` | Where threads are saved. See [Stores and connectors](/data). |
 | `auth` | Returns the signed-in user, or `null` to reject the request with `401`. |
@@ -50,7 +50,7 @@ The agent's system instructions. Write them as you would brief a colleague. Loom
 
 ## tools/
 
-Each file default-exports a `tool()`. The file name becomes the tool name in camelCase: `tools/lookup-order.ts` is `lookupOrder`.
+Each file default-exports a tool. The file name becomes the tool name in camelCase: `tools/lookup-order.ts` is `lookupOrder`.
 
 ```ts
 import { tool } from "useloom";
@@ -58,34 +58,31 @@ import { z } from "zod";
 
 export default tool({
   description: "Look up an order by its id",
-  input: z.object({ id: z.string() }),
-  run: async ({ id }, ctx) => db.orders.find(id, { for: ctx.user }),
+  inputSchema: z.object({ id: z.string() }),
+  execute: async ({ id }, { context }) => db.orders.find(id, { for: context.user }),
 });
 ```
 
-`ctx` holds `user` (from `auth`, or `null`), `threadId`, `request`, and an `abortSignal`. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide.
+Loom's `tool()` is the AI SDK's `tool()` with `context` typed for you. `context` holds `user` (from `auth`, or `null`), `threadId`, and `request`; the AI SDK's own `abortSignal`, `toolCallId` and `messages` sit beside it.
+
+Any AI SDK tool works here and in `tools` on the agent: one from `ai`'s `tool()`, a provider's built-in tool such as web search, or tools from an MCP client. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide.
 
 ## Approvals
 
-Any tool can wait for the user's approval before it runs. Set it on the tool:
-
-```ts agents/support/tools/refund.ts
-export default tool({
-  description: "Refund an order",
-  input: z.object({ id: z.string() }),
-  approval: true, // or (input, ctx) => input.amount > 100
-  run: async ({ id }) => payments.refund(id),
-});
-```
-
-Or choose per agent, which covers connector tools too and overrides each tool's own setting:
+Any tool can wait for the user's approval before it runs. List it by name in the agent's `approval`:
 
 ```ts agents/support/agent.ts
 defineAgent({
   model,
-  approval: { refund: true, supabaseUpdate: true, lookupOrder: false },
+  approval: {
+    refund: true,
+    transfer: (input, ctx) => input.amount > 100, // ask only for large transfers
+    supabaseUpdate: false, // overrides the connector's default
+  },
 });
 ```
+
+`approval` covers tools from `tools/`, `agent.ts` and connectors. A rule is `true` or a function of the tool's input and the request context (`user`, `threadId`, `request`). Connectors can set defaults, such as Supabase writes; the agent's setting wins. A name the agent does not have fails the first request.
 
 When a tool needs approval, the reply stops with that tool call waiting. `useAgent` lists it in `pendingApprovals`; call `approve(id)` or `deny(id, reason)` and the conversation continues by itself. A denied tool never runs, and the model is told it was denied.
 
@@ -99,7 +96,11 @@ Always serve agents from the registry. Importing `agent.ts` directly skips the f
 
 ## Serving
 
-Each agent has a web-standard handler, `agent.fetch(request)`. `POST` with `{ id, messages }` streams a reply; `GET ?threadId=` returns a saved thread when the agent has a store.
+Each agent has a web-standard handler, `agent.fetch(request)`. `POST` streams a reply; `GET ?threadId=` returns a saved thread when the agent has a store.
+
+With a store, the server owns the conversation. The client sends only its newest message, `{ id, message }`, and the server loads the rest from the store, so a client cannot rewrite earlier turns. A message the user already sent can be replaced (to edit or regenerate it), which drops what followed. After an approval, only the user's answer is taken from the client; the tool call itself comes from the stored thread. `useAgent` does all of this for you.
+
+Without a store, the client holds the conversation and sends it all, `{ id, messages }`.
 
 In Next.js, one route serves every agent:
 

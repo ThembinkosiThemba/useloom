@@ -9,6 +9,6 @@ const orders: Record<string, { status: string; item: string; eta?: string }> = {
 
 export default tool({
   description: "Look up an Acme order by its id",
-  input: z.object({ id: z.string().describe('Order id, e.g. "A-1001"') }),
-  run: async ({ id }) => orders[id.toUpperCase()] ?? { error: `No order ${id}` },
+  inputSchema: z.object({ id: z.string().describe('Order id, e.g. "A-1001"') }),
+  execute: async ({ id }) => orders[id.toUpperCase()] ?? { error: `No order ${id}` },
 });

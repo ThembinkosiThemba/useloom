@@ -36,8 +36,8 @@ import { z } from "zod";
 
 export default tool({
   description: "Look up an order by its id",
-  input: z.object({ id: z.string() }),
-  run: async ({ id }, ctx) => db.orders.find(id), // ctx has the user, thread, and request
+  inputSchema: z.object({ id: z.string() }),
+  execute: async ({ id }, { context }) => db.orders.find(id), // context has the user, thread, and request
 });
 ```
 

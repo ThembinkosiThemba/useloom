@@ -10,7 +10,7 @@ const FEATURES = [
   },
   {
     title: "Agents that know who's asking",
-    body: "Every tool runs with the signed-in user, the thread and the request in hand. Mark a tool approval: true and it waits for the user to approve before it runs.",
+    body: "Every tool runs with the signed-in user, the thread and the request in hand. List a tool under approval and it waits for the user to approve before it runs.",
   },
   {
     title: "Conversations that stick",

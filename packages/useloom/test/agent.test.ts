@@ -1,4 +1,4 @@
-import type { UIMessage } from "ai";
+import { tool as aiTool, type UIMessage } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -27,7 +27,7 @@ describe("defineAgent", () => {
   });
 
   it("streams a reply and runs tools with the request context", async () => {
-    const run = vi.fn(async ({ id }: { id: string }) => ({ id, status: "shipped" }));
+    const execute = vi.fn(async ({ id }: { id: string }) => ({ id, status: "shipped" }));
     const agent = defineAgent({
       model: new MockLanguageModelV4({
         doStream: [toolCall("lookupOrder", { id: "42" }), textReply("Order 42 has shipped.")],
@@ -36,8 +36,8 @@ describe("defineAgent", () => {
       tools: {
         lookupOrder: tool({
           description: "Look up an order",
-          input: z.object({ id: z.string() }),
-          run,
+          inputSchema: z.object({ id: z.string() }),
+          execute,
         }),
       },
     });
@@ -47,11 +47,41 @@ describe("defineAgent", () => {
     const body = await res.text();
 
     expect(body).toContain("Order 42 has shipped.");
-    expect(run).toHaveBeenCalledOnce();
-    const [input, ctx] = run.mock.calls[0] as unknown as [unknown, { threadId: string; user: unknown }];
+    expect(execute).toHaveBeenCalledOnce();
+    const [input, { context }] = execute.mock.calls[0] as unknown as [
+      unknown,
+      { context: { threadId: string; user: unknown; request: Request } },
+    ];
     expect(input).toEqual({ id: "42" });
-    expect(ctx.threadId).toBe("thread-1");
-    expect(ctx.user).toBeNull();
+    expect(context.threadId).toBe("thread-1");
+    expect(context.user).toBeNull();
+    expect(context.request).toBeInstanceOf(Request);
+  });
+
+  it("runs plain AI SDK tools next to Loom tools, with the caller as context", async () => {
+    const seen: unknown[] = [];
+    const agent = defineAgent({
+      model: new MockLanguageModelV4({
+        doStream: [toolCall("weather", { city: "Paris" }), textReply("Sunny.")],
+      }),
+      auth: () => ({ id: "ada" }),
+      tools: {
+        weather: aiTool({
+          description: "Weather for a city",
+          inputSchema: z.object({ city: z.string() }),
+          execute: async ({ city }, { context }) => {
+            seen.push(context);
+            return { city, sky: "sunny" };
+          },
+        }),
+        // A provider-defined tool (e.g. a provider's web search) is passed through untouched.
+        search: { type: "provider", id: "test.search", args: {}, inputSchema: z.object({}) } as never,
+      },
+    });
+
+    const res = await agent.fetch(chat({ id: "t", messages: [userMessage("Weather in Paris?")] }));
+    expect(await res.text()).toContain("Sunny.");
+    expect(seen).toEqual([expect.objectContaining({ user: { id: "ada" }, threadId: "t" })]);
   });
 
   it("persists threads per user and serves them back", async () => {

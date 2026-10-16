@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { connector, type Connector } from "./connector";
-import { tool, type Tool, type ToolContext } from "./tool";
+import type { ToolSet } from "ai";
+import { tool, type ToolContext } from "./tool";
 
 /** Anything with Supabase's `from()` query builder, e.g. a SupabaseClient. */
 export interface SupabaseLike {
@@ -58,7 +59,6 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
   const writable = names.filter((name) => tables[name].write);
   const maxRows = options.maxRows ?? 50;
   const prefix = options.prefix ?? "supabase";
-  const approval = options.approveWrites ?? true;
 
   const checkColumns = (table: string, columns: string[]) => {
     const allowed = tables[table].columns;
@@ -75,17 +75,17 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
     return query;
   };
 
-  const tools: Record<string, Tool> = {
+  const tools: ToolSet = {
     [`${prefix}Query`]: tool({
       description: `Read rows from the database. ${describe(tables, names)}`,
-      input: z.object({
+      inputSchema: z.object({
         table: z.enum(names as [string, ...string[]]),
         columns: z.array(z.string()).optional().describe("Columns to return. Omit for all."),
         filters: z.array(filter).optional(),
         orderBy: z.object({ column: z.string(), ascending: z.boolean().optional() }).optional(),
         limit: z.number().int().min(1).max(maxRows).optional(),
       }),
-      run: async ({ table, columns, filters = [], orderBy, limit }, ctx) => {
+      execute: async ({ table, columns, filters = [], orderBy, limit }, { context }) => {
         const problem = checkColumns(table, [
           ...(columns ?? []),
           ...filters.map((f) => f.column),
@@ -95,7 +95,7 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
 
         const rows = Math.min(limit ?? maxRows, maxRows);
         const select = columns?.length ? columns.join(",") : (tables[table].columns?.join(",") ?? "*");
-        let query = (await options.client(ctx)).from(table).select(select);
+        let query = (await options.client(context)).from(table).select(select);
         query = applyFilters(query, filters);
         if (orderBy) query = query.order(orderBy.column, { ascending: orderBy.ascending ?? true });
         const { data, error } = await query.limit(rows);
@@ -111,12 +111,11 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
 
     tools[`${prefix}Insert`] = tool({
       description: `Insert rows. Writable tables: ${writable.join(", ")}.`,
-      approval,
-      input: z.object({ table: writeTable, rows: z.array(values).min(1).max(MAX_WRITE_ROWS) }),
-      run: async ({ table, rows }, ctx) => {
+      inputSchema: z.object({ table: writeTable, rows: z.array(values).min(1).max(MAX_WRITE_ROWS) }),
+      execute: async ({ table, rows }, { context }) => {
         const problem = checkColumns(table, rows.flatMap((row) => Object.keys(row)));
         if (problem) return { error: problem };
-        const { data, error } = await (await options.client(ctx)).from(table).insert(rows).select();
+        const { data, error } = await (await options.client(context)).from(table).insert(rows).select();
         if (error) return { error: error.message };
         return { inserted: data };
       },
@@ -124,16 +123,15 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
 
     tools[`${prefix}Update`] = tool({
       description: `Update rows matching every filter. Writable tables: ${writable.join(", ")}.`,
-      approval,
-      input: z.object({
+      inputSchema: z.object({
         table: writeTable,
         values,
         filters: z.array(filter).min(1).describe("At least one filter; updates never touch every row."),
       }),
-      run: async ({ table, values, filters }, ctx) => {
+      execute: async ({ table, values, filters }, { context }) => {
         const problem = checkColumns(table, [...Object.keys(values), ...filters.map((f) => f.column)]);
         if (problem) return { error: problem };
-        let query = (await options.client(ctx)).from(table).update(values);
+        let query = (await options.client(context)).from(table).update(values);
         query = applyFilters(query, filters);
         const { data, error } = await query.select().limit(maxRows);
         if (error) return { error: error.message };
@@ -142,7 +140,11 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
     });
   }
 
-  return connector("supabase", tools);
+  const approveWrites = options.approveWrites ?? true;
+  const approval = approveWrites && writable.length > 0
+    ? { [`${prefix}Insert`]: true, [`${prefix}Update`]: true }
+    : undefined;
+  return connector("supabase", tools, { approval });
 }
 
 function describe(tables: Record<string, SupabaseTable>, names: string[]) {

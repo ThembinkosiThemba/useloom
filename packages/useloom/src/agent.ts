@@ -3,7 +3,7 @@ import {
   createAgentUIStreamResponse,
   generateId,
   isStepCount,
-  tool as aiTool,
+  isToolUIPart,
   validateUIMessages,
   type LanguageModel,
   type LanguageModelUsage,
@@ -13,7 +13,7 @@ import {
 } from "ai";
 import type { Connector } from "./connector";
 import type { Store } from "./store";
-import type { Approval, Tool, ToolContext } from "./tool";
+import type { Approval, ToolContext } from "./tool";
 
 /** Any AI SDK language model instance. Strings are rejected: Loom never routes them implicitly. */
 export type AgentModel = Exclude<LanguageModel, string>;
@@ -44,7 +44,8 @@ export type LoomUIMessage = UIMessage<LoomMessageMetadata>;
 export interface AgentConfig<User extends AgentUser = AgentUser> {
   model: AgentModel;
   instructions?: string;
-  tools?: Record<string, Tool>;
+  /** AI SDK tools: from Loom's `tool()`, `ai`'s `tool()`, a provider, or an MCP client. */
+  tools?: ToolSet;
   /** Bundles of tools for external systems, e.g. supabaseTools() from "useloom/supabase". */
   connectors?: Connector[];
   store?: Store;
@@ -54,7 +55,7 @@ export interface AgentConfig<User extends AgentUser = AgentUser> {
   maxSteps?: number;
   /**
    * Which tools need the user's approval before they run, by tool name. Covers tools from
-   * `tools/`, `agent.ts`, and connectors, and overrides each tool's own `approval` setting.
+   * `tools/`, `agent.ts`, and connectors, and overrides a connector's own defaults.
    */
   approval?: Record<string, Approval>;
   /**
@@ -66,7 +67,10 @@ export interface AgentConfig<User extends AgentUser = AgentUser> {
 
 export interface Agent {
   readonly config: AgentConfig<any>;
-  /** Web-standard handler. POST `{ id, messages }` to chat; GET `?threadId=` to load a stored thread. */
+  /**
+   * Web-standard handler. POST `{ id, message }` to chat (with a store, the server keeps the
+   * history), or `{ id, messages }` without one. GET `?threadId=` loads a stored thread.
+   */
   fetch(request: Request): Promise<Response>;
 }
 
@@ -80,7 +84,8 @@ export function defineAgent<User extends AgentUser>(config: AgentConfig<User>): 
 
   const allTools = collectTools(config);
   const model = modelName(config.model);
-  let rules: Record<string, Approval> | undefined;
+  // Built on the first chat request: an agent from agent.ts is only complete once its folder's tools are merged in.
+  let runner: ToolLoopAgent<ToolContext<User>, ToolSet> | undefined;
 
   return {
     config,
@@ -103,57 +108,59 @@ export function defineAgent<User extends AgentUser>(config: AgentConfig<User>): 
         return error(405, "Method not allowed", { Allow: "GET, POST" });
       }
 
-      try {
-        // Checked on first use: an agent from agent.ts is only complete once its folder's tools are merged in.
-        rules ??= approvalRules(config, allTools);
-      } catch (e) {
-        console.error((e as Error).message);
-        return error(500, (e as Error).message);
-      }
-      const secret = Object.keys(rules).length > 0 ? approvalSecret(config) : undefined;
-      if (secret instanceof Error) {
-        console.error(secret.message);
-        return error(500, secret.message);
+      if (!runner) {
+        const built = createRunner<User>(config, allTools);
+        if (built instanceof Error) {
+          console.error(built.message);
+          return error(500, built.message);
+        }
+        runner = built;
       }
 
       const body = (await request.json().catch(() => null)) as {
         id?: unknown;
+        message?: unknown;
         messages?: unknown;
       } | null;
-      if (!body || typeof body.id !== "string" || !Array.isArray(body.messages)) {
-        return error(400, "Expected a JSON body of { id, messages }");
+      if (!body || typeof body.id !== "string") {
+        return error(400, "Expected a JSON body of { id, message } or { id, messages }");
       }
       const threadId = body.id;
-      const ctx = { user, threadId, request };
-
-      const tools = bindTools(allTools, ctx);
+      const store = config.store;
 
       let uiMessages: LoomUIMessage[];
-      try {
-        uiMessages = await validateUIMessages<LoomUIMessage>({ messages: body.messages, tools });
-      } catch {
-        return error(400, "Invalid messages");
+      if (store) {
+        // The stored thread is the record. Only the newest message comes from the client: a user
+        // message, or the user's answers to approvals that are pending in the stored thread.
+        const incoming = body.message ?? (Array.isArray(body.messages) ? body.messages.at(-1) : undefined);
+        let message: LoomUIMessage;
+        try {
+          [message] = await validateUIMessages<LoomUIMessage>({ messages: [incoming], tools: allTools });
+        } catch {
+          return error(400, "Invalid message");
+        }
+        const stored = ((await store.load(storeKey(user, threadId))) ?? []) as LoomUIMessage[];
+        const merged = applyMessage(stored, message);
+        if (typeof merged === "string") return error(400, merged);
+        uiMessages = merged;
+      } else {
+        // Nothing is stored, so the client holds the conversation.
+        if (!Array.isArray(body.messages)) return error(400, "Expected a JSON body of { id, messages }");
+        try {
+          uiMessages = await validateUIMessages<LoomUIMessage>({ messages: body.messages, tools: allTools });
+        } catch {
+          return error(400, "Invalid messages");
+        }
       }
-
-      const agent = new ToolLoopAgent({
-        model: config.model,
-        instructions: config.instructions,
-        tools,
-        ...(config.maxSteps !== undefined && { stopWhen: isStepCount(config.maxSteps) }),
-        ...(secret && {
-          toolApproval: toolApproval(rules, ctx),
-          experimental_toolApprovalSecret: secret,
-        }),
-      });
 
       const startedAt = Date.now();
       // After an approval the reply continues the last assistant message: carry its totals forward.
       const last = uiMessages.at(-1);
       const previous = last?.role === "assistant" ? last.metadata : undefined;
-      const store = config.store;
       return createAgentUIStreamResponse({
-        agent,
+        agent: runner,
         uiMessages,
+        options: { user, threadId, request },
         abortSignal: request.signal,
         originalMessages: uiMessages,
         generateMessageId: generateId,
@@ -199,15 +206,15 @@ export function fromFolder(agent: Agent, folder: AgentFolder): Agent {
     );
   }
 
-  const tools: Record<string, Tool> = {};
+  const tools: ToolSet = {};
   for (const [name, value] of Object.entries(folder.tools ?? {})) {
-    if ((value as Tool | undefined)?.kind !== "loom.tool") {
+    if (!isTool(value)) {
       throw new TypeError(`Loom: ${where}/tools/${name} must default-export tool({ ... })`);
     }
     if (config.tools && Object.hasOwn(config.tools, name)) {
       throw new Error(`Loom: ${where} defines the tool "${name}" in both agent.ts and tools/.`);
     }
-    tools[name] = value as Tool;
+    tools[name] = value;
   }
 
   return defineAgent({
@@ -217,8 +224,53 @@ export function fromFolder(agent: Agent, folder: AgentFolder): Agent {
   });
 }
 
-function collectTools(config: AgentConfig<any>): Record<string, Tool> {
-  const tools: Record<string, Tool> = { ...config.tools };
+/**
+ * Adds the client's newest message to the stored thread. A new user message is appended; a known
+ * one (edited or regenerated) replaces the stored copy and drops what followed it. An assistant
+ * message only answers approvals: the stored message is kept, and only `approved` and `reason`
+ * are taken for calls that are still waiting. Returns a reason string when the message is refused.
+ */
+function applyMessage(stored: LoomUIMessage[], message: LoomUIMessage): LoomUIMessage[] | string {
+  if (message.role === "user") {
+    const at = stored.findIndex((m) => m.id === message.id);
+    if (at === -1) return [...stored, message];
+    if (stored[at].role !== "user") return "That message id belongs to another message";
+    return [...stored.slice(0, at), message];
+  }
+
+  if (message.role !== "assistant") return "Expected a user message or approval answers";
+  const last = stored.at(-1);
+  if (!last || last.role !== "assistant" || last.id !== message.id) {
+    return "Only the last assistant message can be continued";
+  }
+
+  const answers = new Map<string, { approved: boolean; reason?: string }>();
+  for (const part of message.parts) {
+    if (isToolUIPart(part) && part.state === "approval-responded") {
+      const { id, approved, reason } = part.approval;
+      answers.set(id, { approved: approved === true, ...(typeof reason === "string" && { reason }) });
+    }
+  }
+  let answered = 0;
+  const parts = last.parts.map((part) => {
+    if (!isToolUIPart(part) || part.state !== "approval-requested") return part;
+    const answer = answers.get(part.approval.id);
+    if (!answer) return part;
+    answered++;
+    return { ...part, state: "approval-responded", approval: { ...part.approval, ...answer } } as unknown as typeof part;
+  });
+  if (answered === 0) return "No pending approval was answered";
+  return [...stored.slice(0, -1), { ...last, parts }];
+}
+
+/** An AI SDK tool: a function tool has an input schema, a provider tool is typed "provider". */
+function isTool(value: unknown): value is ToolSet[string] {
+  if (typeof value !== "object" || value === null) return false;
+  return "inputSchema" in value || (value as { type?: unknown }).type === "provider";
+}
+
+function collectTools(config: AgentConfig<any>): ToolSet {
+  const tools: ToolSet = { ...config.tools };
   for (const c of config.connectors ?? []) {
     for (const [name, t] of Object.entries(c.tools)) {
       if (Object.hasOwn(tools, name)) {
@@ -230,8 +282,42 @@ function collectTools(config: AgentConfig<any>): Record<string, Tool> {
   return tools;
 }
 
-/** The effective approval rule per tool: the agent's `approval` setting wins over the tool's own. */
-function approvalRules(config: AgentConfig<any>, tools: Record<string, Tool>) {
+/**
+ * The AI SDK agent behind a Loom agent. Built once; the caller reaches it per request as call
+ * `options`, which `prepareCall` hands to every tool as its context.
+ */
+function createRunner<User>(
+  config: AgentConfig<any>,
+  tools: ToolSet,
+): ToolLoopAgent<ToolContext<User>, ToolSet> | Error {
+  let rules: Record<string, Approval>;
+  try {
+    rules = approvalRules(config, tools);
+  } catch (e) {
+    return e as Error;
+  }
+  const secret = Object.keys(rules).length > 0 ? approvalSecret(config) : undefined;
+  if (secret instanceof Error) return secret;
+
+  const names = Object.keys(tools);
+  return new ToolLoopAgent<ToolContext<User>, ToolSet>({
+    model: config.model,
+    instructions: config.instructions,
+    tools,
+    ...(config.maxSteps !== undefined && { stopWhen: isStepCount(config.maxSteps) }),
+    ...(secret && {
+      toolApproval: toolApproval(rules),
+      experimental_toolApprovalSecret: secret,
+    }),
+    prepareCall: ({ options, ...call }) => ({
+      ...call,
+      toolsContext: Object.fromEntries(names.map((name) => [name, options])),
+    }),
+  });
+}
+
+/** The effective approval rule per tool: the agent's `approval` setting wins over a connector's default. */
+function approvalRules(config: AgentConfig<any>, tools: ToolSet) {
   const unknown = Object.keys(config.approval ?? {}).filter((name) => !Object.hasOwn(tools, name));
   if (unknown.length > 0) {
     throw new Error(
@@ -240,23 +326,20 @@ function approvalRules(config: AgentConfig<any>, tools: Record<string, Tool>) {
     );
   }
   const rules: Record<string, Approval> = {};
-  for (const [name, t] of Object.entries(tools)) {
-    const rule = config.approval && Object.hasOwn(config.approval, name) ? config.approval[name] : t.approval;
-    if (rule) rules[name] = rule;
-  }
+  for (const c of config.connectors ?? []) Object.assign(rules, c.approval);
+  Object.assign(rules, config.approval);
+  for (const [name, rule] of Object.entries(rules)) if (!rule) delete rules[name];
   return rules;
 }
 
-function toolApproval(
-  rules: Record<string, Approval>,
-  ctx: Omit<ToolContext, "abortSignal">,
-): ToolApprovalConfiguration<ToolSet, any> {
+function toolApproval(rules: Record<string, Approval>): ToolApprovalConfiguration<ToolSet, any> {
   return Object.fromEntries(
     Object.entries(rules).map(([name, rule]) => [
       name,
       rule === true
         ? "user-approval"
-        : async (input: unknown) => ((await (rule as Exclude<Approval, boolean>)(input, ctx)) ? "user-approval" : undefined),
+        : async (input: unknown, { toolContext }: { toolContext: ToolContext<any> }) =>
+            (await (rule as Exclude<Approval, boolean>)(input, toolContext)) ? "user-approval" : undefined,
     ]),
   ) as ToolApprovalConfiguration<ToolSet, any>;
 }
@@ -280,20 +363,6 @@ function approvalSecret(config: AgentConfig<any>): string | Error {
   }
   devSecret ??= Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
   return devSecret;
-}
-
-function bindTools(tools: Record<string, Tool>, ctx: Omit<ToolContext, "abortSignal">): ToolSet {
-  return Object.fromEntries(
-    Object.entries(tools).map(([name, t]) => [
-      name,
-      aiTool({
-        description: t.description,
-        inputSchema: t.input,
-        execute: (input: unknown, { abortSignal }: { abortSignal?: AbortSignal }) =>
-          t.run(input, { ...ctx, abortSignal }),
-      }),
-    ]),
-  );
 }
 
 function modelName(model: AgentModel) {

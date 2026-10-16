@@ -2,7 +2,9 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { tool as aiTool } from "ai";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { defineAgent, fromFolder, tool } from "../src/index";
 import { generate } from "../src/codegen";
 import { replyWith } from "./helpers";
@@ -79,7 +81,7 @@ describe("generate", () => {
 
 describe("fromFolder", () => {
   const model = replyWith("ok");
-  const lookup = tool({ description: "x", input: {} as never, run: () => null });
+  const lookup = tool({ description: "x", inputSchema: z.object({}), execute: () => null });
 
   it("refuses ambiguous definitions", () => {
     expect(() =>
@@ -96,5 +98,12 @@ describe("fromFolder", () => {
     expect(() =>
       fromFolder(defineAgent({ model }), { name: "s", tools: { lookup: () => {} } }),
     ).toThrow("agents/s/tools/lookup must default-export tool");
+  });
+
+  it("accepts any AI SDK tool as a tools/ file", () => {
+    const plain = aiTool({ description: "x", inputSchema: z.object({}), execute: async () => null });
+    const provider = { type: "provider", id: "test.search", args: {}, inputSchema: z.object({}) };
+    const agent = fromFolder(defineAgent({ model }), { name: "s", tools: { lookup, plain, provider } });
+    expect(Object.keys(agent.config.tools ?? {}).sort()).toEqual(["lookup", "plain", "provider"]);
   });
 });

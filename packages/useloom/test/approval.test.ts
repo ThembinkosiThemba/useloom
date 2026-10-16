@@ -1,8 +1,7 @@
-import { readUIMessageStream, type UIMessageChunk } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { defineAgent, tool, type LoomUIMessage } from "../src/index";
-import { replyWith } from "./helpers";
+import { connector, defineAgent, tool, type Approval, type LoomUIMessage } from "../src/index";
+import { answer, reply, replyWith } from "./helpers";
 
 const user: LoomUIMessage = { id: "u1", role: "user", parts: [{ type: "text", text: "Refund order 42" }] };
 
@@ -12,51 +11,23 @@ function post(agent: ReturnType<typeof defineAgent>, messages: LoomUIMessage[]) 
   );
 }
 
-/**
- * Reads a streamed reply into the final assistant message, as the browser would. A reply after an
- * approval continues the existing assistant message, so pass that message in.
- */
-async function reply(res: Response, continuing?: LoomUIMessage): Promise<LoomUIMessage> {
-  const chunks = (await res.text())
-    .split("\n")
-    .filter((line) => line.startsWith("data: {"))
-    .map((line) => JSON.parse(line.slice(6)) as UIMessageChunk);
-  const stream = new ReadableStream<UIMessageChunk>({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(chunk);
-      controller.close();
-    },
-  });
-  let last: LoomUIMessage | undefined;
-  for await (const message of readUIMessageStream<LoomUIMessage>({ stream, message: continuing })) last = message;
-  return last!;
-}
-
-/** Answers every pending approval, exactly as useChat's addToolApprovalResponse does. */
-function answer(message: LoomUIMessage, approved: boolean): LoomUIMessage {
-  return {
-    ...message,
-    parts: message.parts.map((part: any) =>
-      part.state === "approval-requested"
-        ? { ...part, state: "approval-responded", approval: { ...part.approval, approved } }
-        : part,
-    ),
-  };
-}
-
-function refundAgent(options: { approval?: boolean; agentApproval?: Record<string, boolean>; secret?: string } = {}) {
+/** An agent with a refund tool. Approval comes from the agent (default: always) or from a connector. */
+function refundAgent(
+  options: { approval?: Record<string, Approval>; connectorApproval?: Approval; secret?: string } = {},
+) {
   const run = vi.fn(async ({ orderId }: { orderId: string }) => ({ refunded: orderId }));
+  const refund = tool({
+    description: "Refund an order",
+    inputSchema: z.object({ orderId: z.string() }),
+    execute: run,
+  });
+  const viaConnector = options.connectorApproval !== undefined;
   const agent = defineAgent({
     model: replyWith("Refund issued.", { tool: "refund", input: { orderId: "42" } }),
-    tools: {
-      refund: tool({
-        description: "Refund an order",
-        input: z.object({ orderId: z.string() }),
-        run,
-        approval: options.approval ?? true,
-      }),
-    },
-    approval: options.agentApproval,
+    ...(viaConnector
+      ? { connectors: [connector("billing", { refund }, { approval: { refund: options.connectorApproval! } })] }
+      : { tools: { refund } }),
+    approval: options.approval ?? (viaConnector ? undefined : { refund: true }),
     approvalSecret: options.secret ?? "test-secret-test-secret-test-secret",
   });
   return { agent, run };
@@ -109,9 +80,21 @@ describe("tool approval", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("lets the agent override a tool's own setting", async () => {
-    const { agent, run } = refundAgent({ approval: true, agentApproval: { refund: false } });
+  it("uses a connector's default, and lets the agent override it", async () => {
+    const asked = refundAgent({ connectorApproval: true });
+    const first = await reply(await post(asked.agent, [user]));
+    expect((first.parts.find((p: any) => p.type === "tool-refund") as any).state).toBe("approval-requested");
+
+    const { agent, run } = refundAgent({ connectorApproval: true, approval: { refund: false } });
     await reply(await post(agent, [user]));
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("passes the input and the caller to approval rules", async () => {
+    const rule = vi.fn(() => false);
+    const { agent, run } = refundAgent({ approval: { refund: rule } });
+    await reply(await post(agent, [user]));
+    expect(rule).toHaveBeenCalledWith({ orderId: "42" }, expect.objectContaining({ threadId: "t1", user: null }));
     expect(run).toHaveBeenCalledOnce();
   });
 
@@ -125,7 +108,7 @@ describe("tool approval", () => {
   });
 
   it("names unknown tools in the approval setting", async () => {
-    const { agent } = refundAgent({ agentApproval: { refnud: true } });
+    const { agent } = refundAgent({ approval: { refnud: true } });
     const res = await post(agent, [user]);
     expect(res.status).toBe(500);
     expect(((await res.json()) as { error: string }).error).toMatch(/refnud/);
@@ -134,7 +117,7 @@ describe("tool approval", () => {
 
 describe("message metadata", () => {
   it("sends model, token usage, and timing with every reply", async () => {
-    const { agent } = refundAgent({ approval: false });
+    const { agent } = refundAgent({ approval: {} });
     const message = await reply(await post(agent, [user]));
 
     expect(message.metadata?.model).toMatch(/mock/);

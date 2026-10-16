@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import type { Tool } from "ai";
+import { z } from "zod";
 import { defineAgent, tool, type ToolContext } from "../src/index";
 import { supabaseTools } from "../src/supabase";
 import { replyWith } from "./helpers";
@@ -29,8 +31,13 @@ function fakeSupabase(rows: unknown[] = [{ id: 1 }]) {
 
 const ctx = { user: { id: "ada" }, threadId: "t", request: new Request("http://x") } as ToolContext;
 
-function inputOf(t: { input: unknown }) {
-  return t.input as { safeParse(v: unknown): { success: boolean } };
+function inputOf(t: Tool) {
+  return t.inputSchema as unknown as { safeParse(v: unknown): { success: boolean } };
+}
+
+/** Runs a tool as the AI SDK would, with `ctx` as its context. */
+function run(t: Tool, input: unknown) {
+  return t.execute!(input, { toolCallId: "call", messages: [], context: ctx });
 }
 
 describe("supabaseTools", () => {
@@ -46,7 +53,8 @@ describe("supabaseTools", () => {
       maxRows: 10,
     });
 
-    const result = await tools.supabaseQuery.run(
+    const result = await run(
+      tools.supabaseQuery,
       {
         table: "orders",
         columns: ["id", "status"],
@@ -56,7 +64,6 @@ describe("supabaseTools", () => {
         ],
         orderBy: { column: "total", ascending: false },
       },
-      ctx,
     );
 
     expect(result).toEqual({ rows: [{ id: 7, status: "open" }], truncated: false });
@@ -74,13 +81,13 @@ describe("supabaseTools", () => {
   it("refuses columns outside the allowlist and anything that could reach other tables", async () => {
     const { calls, client } = fakeSupabase();
     const listed = supabaseTools({ client, tables: { orders: { columns: ["id"] } } }).tools;
-    expect(await listed.supabaseQuery.run({ table: "orders", columns: ["secret"] }, ctx)).toEqual({
+    expect(await run(listed.supabaseQuery, { table: "orders", columns: ["secret"] })).toEqual({
       error: 'Column "secret" is not available on orders.',
     });
 
     const open = supabaseTools({ client, tables: ["orders"] }).tools;
     for (const column of ["customers(*)", "data->>email", "id::text", "*"]) {
-      const result = await open.supabaseQuery.run({ table: "orders", columns: [column] }, ctx);
+      const result = await run(open.supabaseQuery, { table: "orders", columns: [column] });
       expect(result).toHaveProperty("error");
     }
     expect(calls).toHaveLength(0);
@@ -94,17 +101,22 @@ describe("supabaseTools", () => {
       "supabaseQuery",
     ]);
 
-    const { tools } = supabaseTools({
+    const { tools, approval } = supabaseTools({
       client,
       tables: { orders: { write: true }, products: {} },
     });
+    expect(approval).toEqual({ supabaseInsert: true, supabaseUpdate: true });
+    expect(
+      supabaseTools({ client, tables: { orders: { write: true } }, approveWrites: false }).approval,
+    ).toBeUndefined();
     expect(inputOf(tools.supabaseInsert).safeParse({ table: "products", rows: [{ a: 1 }] }).success).toBe(false);
     expect(inputOf(tools.supabaseUpdate).safeParse({ table: "orders", values: { status: "x" }, filters: [] }).success).toBe(false);
 
-    await tools.supabaseUpdate.run(
-      { table: "orders", values: { status: "closed" }, filters: [{ column: "id", op: "eq", value: 3 }] },
-      ctx,
-    );
+    await run(tools.supabaseUpdate, {
+      table: "orders",
+      values: { status: "closed" },
+      filters: [{ column: "id", op: "eq", value: 3 }],
+    });
     expect(calls[0].method).toBe("PATCH");
     expect(calls[0].url.searchParams.get("id")).toBe("eq.3");
     expect(calls[0].body).toEqual({ status: "closed" });
@@ -119,7 +131,7 @@ describe("supabaseTools", () => {
         },
       });
     const { tools } = supabaseTools({ client, tables: ["orders"] });
-    expect(await tools.supabaseQuery.run({ table: "orders" }, ctx)).toEqual({
+    expect(await run(tools.supabaseQuery, { table: "orders" })).toEqual({
       error: "permission denied for table orders",
     });
   });
@@ -146,7 +158,7 @@ describe("supabaseTools", () => {
     expect(body).toContain('"status":"shipped"');
     expect(calls[0].url.searchParams.get("id")).toBe("eq.42");
 
-    const clash = tool({ description: "x", input: {} as never, run: () => null });
+    const clash = tool({ description: "x", inputSchema: z.object({}), execute: () => null });
     expect(() =>
       defineAgent({
         model: replyWith("x"),

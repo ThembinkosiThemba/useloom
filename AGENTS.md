@@ -10,7 +10,7 @@ Loom is a full-stack TypeScript framework for building AI agents on the AI SDK. 
 - `packages/useloom/` — the framework (published to npm as `useloom`). `templates/next` is the starter `loom create` copies; it is a workspace project (`loom-starter`) so CI builds it. Keep it minimal and working.
 - `.github/workflows/ci.yml` — CI: framework checks, app builds, and `loom create` per provider against the packed local package.
 - `.changeset/` — release notes. Add a changeset (`pnpm changeset`) for any user-facing change to `useloom`.
-- `specs/` — local only (gitignored), includes `roadmap.md`. Read `specs/overview.md`, `specs/architecture.md`, and `specs/decisions.md` before making design changes. Log new decisions in `specs/decisions.md`.
+- `specs/` — local only (gitignored), includes `tracker.md` (scoped work items with checkboxes). Read `specs/overview.md`, `specs/architecture.md`, and `specs/decisions.md` before making design changes. Log new decisions in `specs/decisions.md`.
 
 ## Commands
 

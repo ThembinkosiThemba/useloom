@@ -7,7 +7,7 @@ import {
   isToolUIPart,
   lastAssistantMessageIsCompleteWithApprovalResponses,
 } from "ai";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LoomMessageMetadata, LoomUIMessage } from "./agent";
 
 /** A tool call waiting for the user to approve or deny it. */
@@ -59,7 +59,21 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
     if (persist) writeStorage(storageKey, ownThreadId);
   }, [persist, storageKey, ownThreadId]);
 
-  const transport = useMemo(() => new DefaultChatTransport({ api }), [api]);
+  // When the agent stores threads, the server owns the history: send only the newest message.
+  // Until the first history load answers, send everything; the server then uses only the last one.
+  const stored = useRef(false);
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport<LoomUIMessage>({
+        api,
+        prepareSendMessagesRequest: ({ id, messages, body, trigger, messageId }) => ({
+          body: stored.current
+            ? { ...body, id, message: messages.at(-1), trigger, messageId }
+            : { ...body, id, messages, trigger, messageId },
+        }),
+      }),
+    [api],
+  );
   const chat = useChat<LoomUIMessage>({
     id: threadId,
     transport,
@@ -72,9 +86,12 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
     let cancelled = false;
     setIsLoadingHistory(true);
     loadThread(api, threadId)
-      .then((saved) => {
+      .then((thread) => {
+        if (cancelled) return;
+        stored.current = thread.stored;
         // Never replace messages the user already sent while history was loading.
-        if (!cancelled && saved.length > 0) setMessages((current) => (current.length ? current : saved));
+        const saved = thread.messages;
+        if (saved.length > 0) setMessages((current) => (current.length ? current : saved));
       })
       .finally(() => {
         if (!cancelled) setIsLoadingHistory(false);
@@ -130,16 +147,22 @@ export function sumUsage(messages: LoomUIMessage[]): ThreadUsage {
   return total;
 }
 
-/** Fetches a saved thread. Agents without a store (404) or failed requests yield no messages. */
-export async function loadThread(api: string, threadId: string): Promise<LoomUIMessage[]> {
+/**
+ * Fetches a saved thread. `stored` is true when the agent keeps threads on the server. Agents
+ * without a store (404) and failed requests yield no messages.
+ */
+export async function loadThread(
+  api: string,
+  threadId: string,
+): Promise<{ messages: LoomUIMessage[]; stored: boolean }> {
   try {
     const separator = api.includes("?") ? "&" : "?";
     const res = await fetch(`${api}${separator}threadId=${encodeURIComponent(threadId)}`);
-    if (!res.ok) return [];
+    if (!res.ok) return { messages: [], stored: false };
     const body = (await res.json()) as { messages?: LoomUIMessage[] };
-    return Array.isArray(body.messages) ? body.messages : [];
+    return { messages: Array.isArray(body.messages) ? body.messages : [], stored: true };
   } catch {
-    return [];
+    return { messages: [], stored: false };
   }
 }
 

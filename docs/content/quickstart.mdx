@@ -59,8 +59,8 @@ import { z } from "zod";
 
 export default tool({
   description: "Look up an order by its id",
-  input: z.object({ id: z.string() }),
-  run: async ({ id }) => {
+  inputSchema: z.object({ id: z.string() }),
+  execute: async ({ id }) => {
     return { id, status: "shipped" };
   },
 });
