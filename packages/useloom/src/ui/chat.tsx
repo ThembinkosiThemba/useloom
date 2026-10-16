@@ -2,17 +2,10 @@
 
 import { getToolName, isToolUIPart, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import { Streamdown } from "streamdown";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { LoomUIMessage } from "../agent";
 import { useAgent, type UseAgentOptions } from "../react";
+import { Composer } from "./composer";
 import { STREAMDOWN_CSS } from "./streamdown-css";
 import { CSS } from "./styles";
 
@@ -44,6 +37,19 @@ export interface AgentLabels {
   error: string;
   retry: string;
   loading: string;
+  attach: string;
+  removeAttachment: string;
+  voice: string;
+  stopVoice: string;
+  listening: string;
+  transcribing: string;
+  voiceFailed: string;
+  commands: string;
+  mentions: string;
+  /** "{name}" is replaced with the file name. */
+  fileNotAccepted: string;
+  /** "{name}" is replaced with the file name. */
+  fileTooLarge: string;
 }
 
 export const defaultLabels: AgentLabels = {
@@ -71,9 +77,20 @@ export const defaultLabels: AgentLabels = {
   error: "Something went wrong.",
   retry: "Try again",
   loading: "Loading conversation…",
+  attach: "Attach files",
+  removeAttachment: "Remove",
+  voice: "Voice input",
+  stopVoice: "Stop recording",
+  listening: "Listening…",
+  transcribing: "Transcribing…",
+  voiceFailed: "Couldn't use the microphone.",
+  commands: "Commands",
+  mentions: "Mentions",
+  fileNotAccepted: "{name} can't be attached here.",
+  fileTooLarge: "{name} is too large to attach.",
 };
 
-export interface AgentChatProps extends Omit<UseAgentOptions, "listThreads"> {
+export interface AgentChatProps extends Omit<UseAgentOptions, "listThreads" | "composer"> {
   /** The agent's name, as in `agents/<name>`. */
   agent: string;
   /** Header text. Defaults to `labels.title`. */
@@ -95,6 +112,15 @@ export interface AgentChatProps extends Omit<UseAgentOptions, "listThreads"> {
   onClose?: () => void;
   /** Focus target for the message box. */
   inputRef?: Ref<HTMLTextAreaElement>;
+  /** Show the attach button. Default true; the agent's `attachments` setting decides what it takes. */
+  attachments?: boolean;
+  /** Show the mic. Default true; it uses the agent's transcription model, or the browser's dictation. */
+  voice?: boolean;
+  /**
+   * Handle a / command in the browser, e.g. open a page. Return `true` to stop it being sent. Runs
+   * for any command typed; the agent's own `commands` are sent to the server.
+   */
+  onCommand?: (name: string, args: string) => boolean | void;
 }
 
 export interface ToolActions {
@@ -127,15 +153,27 @@ export function AgentChat({
   className,
   onClose,
   inputRef,
+  attachments = true,
+  voice = true,
+  onCommand,
   ...options
 }: AgentChatProps) {
   const labels = { ...defaultLabels, ...customLabels };
-  const chat = useAgent(agent, { ...options, listThreads: history });
+  const chat = useAgent(agent, { ...options, listThreads: history, composer: true });
   // Streamdown's overlays (link check, fullscreen tables) open in here, inside Loom's styles.
   const portal = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<"chat" | "history">("chat");
   const busy = chat.status === "submitted" || chat.status === "streaming";
   const waiting = chat.pendingApprovals.length > 0;
+
+  // A suggestion behaves like typing it: "/name args" runs the agent's command.
+  const sendSuggestion = (text: string) => {
+    const parsed = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(text);
+    const name = parsed?.[1];
+    if (name && onCommand?.(name, parsed[2]?.trim() ?? "") === true) return;
+    const command = name && chat.composer?.commands.some((c) => c.name === name) ? { name, args: parsed[2]?.trim() ?? "" } : undefined;
+    void chat.send({ text, command });
+  };
 
   return (
     <div className={cx("loom-root loom-chat", className)} data-theme={theme}>
@@ -199,7 +237,7 @@ export function AgentChat({
                   {suggestions?.length ? (
                     <div className="loom-suggestions">
                       {suggestions.map((s) => (
-                        <button key={s} type="button" className="loom-suggestion" onClick={() => void chat.sendMessage({ text: s })}>
+                        <button key={s} type="button" className="loom-suggestion" onClick={() => sendSuggestion(s)}>
                           {s}
                         </button>
                       ))}
@@ -221,11 +259,18 @@ export function AgentChat({
           />
           <Composer
             labels={labels}
+            config={chat.composer}
             busy={busy}
             disabled={waiting}
+            attachments={attachments}
+            voice={voice}
             inputRef={inputRef}
-            onSend={(text) => void chat.sendMessage({ text })}
+            onSend={(message) => void chat.send(message)}
             onStop={() => void chat.stop()}
+            onNewChat={() => chat.newThread()}
+            onCommand={onCommand}
+            searchMentions={chat.searchMentions}
+            transcribe={chat.transcribe}
           />
         </>
       )}
@@ -296,6 +341,15 @@ function Messages({
                 </div>
               );
             }
+            if (part.type === "file") {
+              return part.mediaType.startsWith("image/") ? (
+                <img key={i} className="loom-file-image" src={part.url} alt={part.filename ?? ""} />
+              ) : (
+                <span key={i} className="loom-file">
+                  {part.filename ?? part.mediaType}
+                </span>
+              );
+            }
             if (isToolUIPart(part)) {
               return <div key={part.toolCallId}>{renderTool?.(part, actions) ?? <ToolCard part={part} labels={labels} actions={actions} />}</div>;
             }
@@ -350,59 +404,6 @@ function ToolCard({ part, labels, actions }: { part: AgentToolPart; labels: Agen
         </div>
       ) : null}
     </div>
-  );
-}
-
-function Composer({
-  labels,
-  busy,
-  disabled,
-  inputRef,
-  onSend,
-  onStop,
-}: {
-  labels: AgentLabels;
-  busy: boolean;
-  disabled: boolean;
-  inputRef?: Ref<HTMLTextAreaElement>;
-  onSend: (text: string) => void;
-  onStop: () => void;
-}) {
-  const [text, setText] = useState("");
-  const submit = (e?: FormEvent) => {
-    e?.preventDefault();
-    const value = text.trim();
-    if (!value || busy || disabled) return;
-    onSend(value);
-    setText("");
-  };
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
-  };
-
-  return (
-    <form className="loom-composer" onSubmit={submit}>
-      <textarea
-        ref={inputRef}
-        className="loom-input"
-        rows={1}
-        value={text}
-        disabled={disabled}
-        placeholder={disabled ? labels.pendingApproval : labels.placeholder}
-        aria-label={labels.placeholder}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      {busy ? (
-        <button type="button" className="loom-send" aria-label={labels.stop} onClick={onStop}>
-          <StopIcon />
-        </button>
-      ) : (
-        <button type="submit" className="loom-send" aria-label={labels.send} disabled={!text.trim() || disabled}>
-          <SendIcon />
-        </button>
-      )}
-    </form>
   );
 }
 
@@ -466,10 +467,12 @@ function Icon({ children, size = 16 }: { children: ReactNode; size?: number }) {
   );
 }
 
-export const ChatIcon = ({ size = 22 }: { size?: number }) => (
-  <Icon size={size}>
-    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
-  </Icon>
+/** Loom's agent mark: a spark, not a chat bubble. Use it on your own openers too. */
+export const AgentIcon = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M10.5 3.2c.4 3.9 2.3 5.8 6.2 6.2.6.1.6.9 0 1-3.9.4-5.8 2.3-6.2 6.2-.1.6-.9.6-1 0-.4-3.9-2.3-5.8-6.2-6.2-.6-.1-.6-.9 0-1 3.9-.4 5.8-2.3 6.2-6.2.1-.6.9-.6 1 0Z" />
+    <path d="M18.6 14.4c.2 1.9 1.1 2.8 3 3 .5.1.5.7 0 .8-1.9.2-2.8 1.1-3 3-.1.5-.7.5-.8 0-.2-1.9-1.1-2.8-3-3-.5-.1-.5-.7 0-.8 1.9-.2 2.8-1.1 3-3 .1-.5.7-.5.8 0Z" />
+  </svg>
 );
 export const CloseIcon = ({ size = 16 }: { size?: number }) => (
   <Icon size={size}>
@@ -491,16 +494,6 @@ const BackIcon = () => (
   <Icon>
     <path d="m15 18-6-6 6-6" />
   </Icon>
-);
-const SendIcon = () => (
-  <Icon>
-    <path d="M12 19V5M5 12l7-7 7 7" />
-  </Icon>
-);
-const StopIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-    <rect width="12" height="12" rx="2" fill="currentColor" />
-  </svg>
 );
 const TrashIcon = () => (
   <Icon size={14}>

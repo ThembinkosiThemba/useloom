@@ -14,6 +14,14 @@ export type {
   Register,
 } from "./agent";
 export { connector } from "./connector";
+export type {
+  AttachmentsConfig,
+  Command,
+  ComposerConfig,
+  LoomDataParts,
+  Mention,
+  MentionsConfig,
+} from "./composer";
 export type { Connector } from "./connector";
 export { tool } from "./tool";
 export type { Approval, ToolContext } from "./tool";

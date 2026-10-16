@@ -1,6 +1,7 @@
 /**
- * Loom's UI styles. Everything sits in `@layer loom`, so any style in your app wins without
- * `!important`. Theme with `--loom-*` variables set anywhere above the component, e.g. on `:root`.
+ * Loom's UI styles. Everything sits in `@layer components.loom`, between a Tailwind-style reset
+ * (`base`) and utility classes (`utilities`): Loom's styles beat a reset, while your utility classes
+ * and any unlayered CSS beat Loom's, without `!important`. Theme with `--loom-*` variables set anywhere above the component, e.g. on `:root`.
  */
 const light = `
   --_bg: var(--loom-bg, #ffffff);
@@ -27,11 +28,13 @@ const dark = `
 `;
 
 export const CSS = `
-@layer loom.reset, loom.theme, loom.utilities, loom.animations;
+/* The standard layer order (Tailwind's), so it holds whichever stylesheet loads first. */
+@layer properties, theme, base, components, utilities;
+@layer components.loom.reset, components.loom.theme, components.loom.utilities, components.loom.animations;
 
 /* Tailwind's classes (Streamdown's styling) assume its reset; this is a minimal one, scoped to
    Streamdown's output and placed below its utilities. */
-@layer loom.reset {
+@layer components.loom.reset {
   .loom-markdown *, .loom-markdown ::before, .loom-markdown ::after { margin: 0; padding: 0; border: 0 solid; }
   .loom-markdown :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; }
   .loom-markdown :where(ol, ul, menu) { list-style: none; }
@@ -45,7 +48,7 @@ export const CSS = `
   .loom-markdown :where(hr) { height: 0; color: inherit; border-top-width: 1px; }
 }
 
-@layer loom {
+@layer components.loom {
 .loom-root {
   ${light}
   --_radius: var(--loom-radius, 12px);
@@ -122,18 +125,72 @@ export const CSS = `
 .loom-typing span:nth-child(3) { animation-delay: 0.3s; }
 @keyframes loom-blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 
-.loom-composer { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--_border); }
+.loom-composer { position: relative; padding: 4px 12px 12px; }
+.loom-box {
+  display: flex; flex-direction: column; gap: 4px; padding: 6px;
+  border: 1px solid var(--_border); border-radius: 26px; background: var(--_bg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.05);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.loom-box:focus-within {
+  border-color: color-mix(in srgb, var(--_fg) 28%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.07);
+}
+.loom-box[data-dragging] { border-style: dashed; border-color: var(--_accent); }
+.loom-box[data-disabled] { opacity: 0.7; }
+.loom-row { display: flex; align-items: flex-end; gap: 2px; }
 .loom-input {
-  flex: 1; min-height: 38px; max-height: 160px; padding: 8px 10px; resize: none; field-sizing: content;
-  border: 1px solid var(--_border); border-radius: 10px; background: var(--_bg); color: inherit; font: inherit;
+  flex: 1; min-width: 0; min-height: 38px; max-height: 200px; padding: 9px 8px; resize: none; field-sizing: content;
+  border: 0; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.4;
 }
-.loom-input:focus { outline: 2px solid var(--_accent); outline-offset: -1px; border-color: transparent; }
-.loom-input:disabled { opacity: 0.6; }
-.loom-send {
+.loom-input::placeholder { color: var(--_muted); }
+/* The rounded box shows focus for the whole composer; no second outline inside it. */
+.loom-root .loom-input:focus-visible { outline: none; }
+.loom-round, .loom-send {
   display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0;
-  border: 0; border-radius: 10px; background: var(--_accent); color: var(--_accent-fg); cursor: pointer;
+  border: 0; border-radius: 999px; cursor: pointer; transition: background-color 150ms, color 150ms, transform 120ms;
 }
-.loom-send:disabled { opacity: 0.35; cursor: default; }
+.loom-round { background: transparent; color: var(--_muted); }
+.loom-round:hover:not(:disabled) { background: var(--_surface); color: var(--_fg); }
+.loom-round[data-active] { background: var(--_danger); color: #fff; animation: loom-pulse 1.4s ease-in-out infinite; }
+.loom-send { background: var(--_accent); color: var(--_accent-fg); }
+.loom-send:active:not(:disabled), .loom-round:active:not(:disabled) { transform: scale(0.94); }
+.loom-send:disabled { background: var(--_surface); color: var(--_muted); cursor: default; }
+.loom-round:disabled { opacity: 0.4; cursor: default; }
+@keyframes loom-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--_danger) 45%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+
+.loom-attachments { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 4px 0; }
+.loom-chip {
+  display: flex; align-items: center; gap: 6px; max-width: 220px; padding: 4px 4px 4px 6px;
+  border: 1px solid var(--_border); border-radius: 14px; background: var(--_surface); font-size: 12px;
+}
+.loom-chip img { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; }
+.loom-chip svg { flex: none; color: var(--_muted); }
+.loom-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loom-chip-remove {
+  display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--_muted); cursor: pointer;
+}
+.loom-chip-remove:hover { background: var(--_border); color: var(--_fg); }
+
+.loom-menu {
+  position: absolute; left: 12px; right: 12px; bottom: calc(100% - 2px); z-index: 2;
+  max-height: 264px; margin: 0; padding: 6px; overflow-y: auto; list-style: none;
+  border: 1px solid var(--_border); border-radius: 18px; background: var(--_bg); box-shadow: var(--_shadow);
+  animation: loom-pop 140ms var(--_ease); transform-origin: bottom center;
+}
+.loom-option { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; cursor: pointer; }
+.loom-option[aria-selected="true"] { background: var(--_surface); }
+.loom-option-title { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.loom-option-type { padding: 0 6px; border-radius: 999px; background: var(--_surface); color: var(--_muted); font-size: 11px; font-weight: 400; }
+.loom-option[aria-selected="true"] .loom-option-type { background: var(--_bg); }
+.loom-option-desc { color: var(--_muted); font-size: 12px; }
+.loom-composer-error { padding: 6px 14px 0; color: var(--_danger); font-size: 12px; }
+
+.loom-file-image { display: block; max-width: 220px; max-height: 220px; margin-bottom: 6px; border-radius: 12px; object-fit: cover; }
+.loom-file { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border: 1px solid var(--_border); border-radius: 10px; font-size: 12px; }
+.loom-message[data-role="user"]:has(.loom-file-image) { display: flex; flex-direction: column; align-items: flex-end; background: transparent; padding: 0; }
+.loom-message[data-role="user"]:has(.loom-file-image) > span { padding: 8px 12px; border-radius: var(--_radius); background: var(--_surface); }
 
 .loom-threads { flex: 1; min-height: 0; margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
 .loom-thread { display: flex; align-items: center; border-radius: 8px; }
@@ -157,6 +214,21 @@ export const CSS = `
 .loom-launcher:active { transform: scale(0.96); }
 .loom-launcher[data-position="bottom-right"] { right: 20px; }
 .loom-launcher[data-position="bottom-left"] { left: 20px; }
+.loom-launcher[data-position^="top"] { top: 16px; bottom: auto; }
+.loom-launcher[data-position="top-right"] { right: 20px; }
+.loom-launcher[data-position="top-left"] { left: 20px; }
+
+/* AgentTrigger: an opener for your own navigation or toolbar. */
+.loom-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px 0 12px;
+  border: 1px solid var(--_border); border-radius: 999px; background: var(--_bg); color: var(--_fg);
+  font: inherit; font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+.loom-trigger:hover { background: var(--_surface); }
+.loom-trigger[aria-expanded="true"] { background: var(--_surface); border-color: color-mix(in srgb, var(--_fg) 25%, transparent); }
+.loom-trigger[data-icon-only] { width: 34px; padding: 0; }
+.loom-trigger svg { flex: none; }
 
 .loom-popover {
   position: fixed; bottom: 84px; z-index: 2147483000; display: flex; flex-direction: column;
@@ -167,10 +239,15 @@ export const CSS = `
 }
 .loom-popover[data-position="bottom-right"] { right: 20px; }
 .loom-popover[data-position="bottom-left"] { left: 20px; transform-origin: bottom left; }
+.loom-popover[data-position^="top"] { top: 72px; bottom: auto; height: min(640px, calc(100dvh - 96px)); }
+.loom-popover[data-position="top-right"] { right: 20px; transform-origin: top right; }
+.loom-popover[data-position="top-left"] { left: 20px; transform-origin: top left; }
 .loom-popover[hidden] { display: none; }
 @keyframes loom-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 @media (max-width: 480px) {
-  .loom-popover { inset: 0; width: 100%; height: 100dvh; border: 0; border-radius: 0; }
+  .loom-popover, .loom-popover[data-position] { inset: 0; width: 100%; height: 100dvh; border: 0; border-radius: 0; }
+  /* Full screen, the window has its own close button; the launcher would cover the send button. */
+  .loom-popover:not([hidden]) ~ .loom-launcher { display: none; }
 }
 
 .loom-panel {
@@ -180,7 +257,8 @@ export const CSS = `
 }
 .loom-panel[data-side="right"] { right: 0; border-left: 1px solid var(--_border); transform: translateX(100%); }
 .loom-panel[data-side="left"] { left: 0; border-right: 1px solid var(--_border); transform: translateX(-100%); }
-.loom-panel[data-open="true"] { visibility: visible; transform: none; }
+/* Visible at once on open, so focus can move into it; on close, hidden after the slide. */
+.loom-panel[data-open="true"] { visibility: visible; transform: none; transition: transform 220ms var(--_ease), visibility 0s; }
 .loom-panel[data-mode="push"] { box-shadow: none; }
 @media (min-width: 641px) {
   html[data-loom-push="right"] body { padding-right: var(--loom-push); transition: padding 220ms var(--_ease); }
@@ -189,7 +267,8 @@ export const CSS = `
 
 @media (prefers-reduced-motion: reduce) {
   .loom-panel, .loom-launcher, html[data-loom-push] body { transition: none; }
-  .loom-popover { animation: none; }
+  .loom-popover, .loom-menu { animation: none; }
+  .loom-round[data-active] { animation: none; }
   .loom-typing span { animation: none; opacity: 0.6; }
 }
 }

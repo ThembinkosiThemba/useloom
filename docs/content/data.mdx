@@ -61,7 +61,7 @@ With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread, and
 | `GET ?threads` | The caller's threads, newest first: `{ threads: [{ id, title, updatedAt }] }`. Takes `limit` (default 50, at most 100) and `before` (a timestamp, to page). |
 | `DELETE ?threadId=<id>` | Deletes one of the caller's threads. |
 
-Listing needs `auth` on the agent: without it, a thread id is the only secret, so the server never lists threads. `useAgent({ listThreads: true })` then lists the threads this browser started instead. The title is the thread's first user message, shortened.
+Listing needs `auth` on the agent: without it, a thread id is the only secret, so the server never lists threads and answers `{ threads: null }`. `useAgent({ listThreads: true })` then lists the threads this browser started instead. The title is the thread's first user message, shortened.
 
 ### Your own store
 

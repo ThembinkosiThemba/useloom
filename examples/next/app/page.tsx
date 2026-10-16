@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AgentInline, AgentPanel, AgentWidget } from "useloom/ui";
+import { AgentInline, AgentPanel, AgentTrigger, AgentWidget } from "useloom/ui";
 
 const AGENTS = {
   support: {
@@ -26,7 +26,11 @@ export default function Page() {
 
   return (
     <main>
-      <h1>Loom example</h1>
+      <header className="topbar">
+        <h1>Loom example</h1>
+        {/* The agent's opener lives wherever your product wants it: here, the page header. */}
+        {layout !== "inline" ? <AgentTrigger key={id} agent={agent}>Ask {AGENTS[agent].title}</AgentTrigger> : null}
+      </header>
       <p className="muted">
         Two agents (support on Anthropic, concierge on Google), shown in each of Loom&apos;s layouts.
       </p>
@@ -43,12 +47,12 @@ export default function Page() {
       ) : (
         <p className="muted">
           {layout === "panel"
-            ? "The panel is docked on the right and pushes this page aside. ⌘K / Ctrl+K toggles it."
-            : "The widget's launcher is in the bottom-right corner."}
+            ? "Open the panel from the button in the header (or ⌘K / Ctrl+K). It docks on the right and pushes this page aside."
+            : "Open the agent from the button in the header. Its window appears under it."}
         </p>
       )}
-      {layout === "panel" ? <AgentPanel key={id} {...props} mode="push" defaultOpen /> : null}
-      {layout === "widget" ? <AgentWidget key={id} {...props} defaultOpen /> : null}
+      {layout === "panel" ? <AgentPanel key={id} {...props} mode="push" launcher={false} defaultOpen /> : null}
+      {layout === "widget" ? <AgentWidget key={id} {...props} launcher={false} position="top-right" defaultOpen /> : null}
     </main>
   );
 }

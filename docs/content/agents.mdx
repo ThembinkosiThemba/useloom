@@ -44,6 +44,10 @@ export default defineAgent({
 | `maxSteps` | Most model steps per request. Defaults to the AI SDK's 20. |
 | `approval` | Which tools need the user's approval, by name. See [Approvals](#approvals). |
 | `approvalSecret` | Signs approvals. Defaults to `LOOM_APPROVAL_SECRET`. |
+| `mentions` | What "@" suggests in the chat, and what the model learns about each mention. See [Mentions](#mentions). |
+| `commands` | "/" commands and the prompt each one sends. See [Commands](#commands). |
+| `transcription` | A transcription model for the mic. See [Voice and attachments](#voice-and-attachments). |
+| `attachments` | Which files users can attach, or `false`. See [Voice and attachments](#voice-and-attachments). |
 
 ## instructions.md
 
@@ -89,6 +93,74 @@ When a tool needs approval, the reply stops with that tool call waiting. `useAge
 
 Approvals are signed so a client cannot forge one. Set `LOOM_APPROVAL_SECRET` to 32 or more random bytes (`openssl rand -base64 32`). In development Loom uses a temporary secret and warns; in production, a request that needs approval fails until the secret is set.
 
+## Mentions
+
+Typing "@" in the chat suggests things from your app: orders, teammates, documents. You decide what they are. Both functions run on the server with the caller, so use the same access rules as the rest of your app.
+
+```ts agents/support/agent.ts
+defineAgent({
+  model,
+  mentions: {
+    // Suggestions for what follows "@". Return a few.
+    search: async (query, { user }) =>
+      (await db.orders.search(query, { for: user })).map((o) => ({
+        id: o.id,
+        label: o.number,
+        description: o.item,
+        type: "order",
+      })),
+    // Optional: what the model learns about a mention it receives.
+    resolve: async (mention, { user }) => {
+      const order = await db.orders.find(mention.id, { for: user });
+      return order ? `Order ${order.number}: ${order.status}` : "Not one of this user's orders.";
+    },
+  },
+});
+```
+
+The model sees each mention as `<mention id="..." type="order">A-1001</mention>`, followed by what `resolve` returned, so tools can act on the id. Mentions arrive from the browser: check access in `resolve` (and in your tools), not only in `search`.
+
+## Commands
+
+Typing "/" lists the agent's commands. Each one becomes the prompt the model gets when the user runs it. A prompt function receives the text typed after the command, and can do any server work first.
+
+```ts agents/support/agent.ts
+defineAgent({
+  model,
+  commands: {
+    summarize: {
+      description: "Summarize this conversation",
+      prompt: "Summarize our conversation so far in three short bullets.",
+    },
+    refund: {
+      description: "Start a refund for an order",
+      prompt: async (args, { user }) => `Start a refund for order ${args}. The customer is ${user.id}.`,
+    },
+  },
+});
+```
+
+The user still sees what they typed (`/refund A-1001`); the model also gets the command's prompt. Prompts are always built on the server, so a browser cannot send its own. `/new`, which starts a fresh chat, is built into the layouts. To handle a command in the browser instead (open a page, say), use the layouts' [`onCommand`](/layouts#composer).
+
+## Voice and attachments
+
+The mic uses the browser's own dictation by default (Chrome, Edge, Safari; it is hidden where there is none). Give the agent a transcription model to record and transcribe on the server instead, in every browser:
+
+```ts
+import { openai } from "@ai-sdk/openai";
+
+defineAgent({ model, transcription: openai.transcription("whisper-1") });
+```
+
+Users can attach images, PDFs and text files up to 10 MB, by picking, pasting or dropping them. Change what is allowed, or turn it off:
+
+```ts
+defineAgent({ model, attachments: { accept: ["image/*"], maxBytes: 5_000_000 } });
+defineAgent({ model, attachments: false });
+```
+
+The server checks every file against these rules and accepts only files sent inline, never links. Attached files are saved with the thread. The model must support the file types you allow.
+
 ## The registry
 
 Loom turns `agents/` into a registry at `.loom/agents.ts`, which imports each `agent.ts` and tool and inlines `instructions.md`. In Next.js, `withLoom` keeps it current; elsewhere, run `loom dev` while developing and `loom gen` before you build. Add `.loom/` to your `.gitignore`.
@@ -97,7 +169,7 @@ Always serve agents from the registry. Importing `agent.ts` directly skips the f
 
 ## Serving
 
-Each agent has a web-standard handler, `agent.fetch(request)`. `POST` streams a reply; `GET ?threadId=` returns a saved thread when the agent has a store.
+Each agent has a web-standard handler, `agent.fetch(request)`. `POST` streams a reply; `GET ?threadId=` returns a saved thread (`{ messages, stored }`; `stored: false` when the agent has no store).
 
 With a store, the server owns the conversation. The client sends only its newest message, `{ id, message }`, and the server loads the rest from the store, so a client cannot rewrite earlier turns. A message the user already sent can be replaced (to edit or regenerate it), which drops what followed. After an approval, only the user's answer is taken from the client; the tool call itself comes from the stored thread. `useAgent` does all of this for you.
 

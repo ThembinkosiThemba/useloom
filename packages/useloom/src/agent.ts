@@ -9,8 +9,22 @@ import {
   type LanguageModelUsage,
   type ToolApprovalConfiguration,
   type ToolSet,
+  type TranscriptionModel,
   type UIMessage,
 } from "ai";
+import {
+  checkComposerOptions,
+  composerConfig,
+  convertDataPart,
+  prepareUserMessage,
+  searchMentions,
+  stripServerFields,
+  transcribeAudio,
+  type AttachmentsConfig,
+  type Command,
+  type LoomDataParts,
+  type MentionsConfig,
+} from "./composer";
 import type { Connector } from "./connector";
 import type { Store } from "./store";
 import type { Approval, ToolContext } from "./tool";
@@ -68,7 +82,7 @@ export interface LoomMessageMetadata {
   durationMs?: number;
 }
 
-export type LoomUIMessage = UIMessage<LoomMessageMetadata>;
+export type LoomUIMessage = UIMessage<LoomMessageMetadata, LoomDataParts>;
 
 interface AgentOptions {
   model: AgentModel;
@@ -96,6 +110,23 @@ interface AgentOptions {
    * LOOM_APPROVAL_SECRET environment variable. Required in production when any tool needs approval.
    */
   approvalSecret?: string;
+  /**
+   * What "@" offers in the chat: your search, run on the server with the caller, and optional
+   * context the model gets for each mention. What a mention means is up to you.
+   */
+  mentions?: MentionsConfig;
+  /**
+   * "/" commands, by name. Each one's prompt is what the model gets when the user runs it; a
+   * prompt function can do any server work first. `/new` (a fresh chat) is built into the UI.
+   */
+  commands?: Record<string, Command>;
+  /**
+   * An AI SDK transcription model, e.g. openai.transcription("whisper-1"). The mic then records and
+   * transcribes on the server, in every browser. Without it, the mic uses the browser's dictation.
+   */
+  transcription?: Exclude<TranscriptionModel, string>;
+  /** Files users can attach. On by default: images, PDF and text up to 10 MB. `false` turns it off. */
+  attachments?: AttachmentsConfig | false;
 }
 
 /** `auth` is required once a user type is registered (see {@link Register}). */
@@ -119,6 +150,7 @@ export function defineAgent(config: AgentConfig): Agent {
     );
   }
 
+  checkComposerOptions(config);
   const allTools = collectTools(config);
   const model = modelName(config.model);
   // Built on the first chat request: an agent from agent.ts is only complete once its folder's tools are merged in.
@@ -138,14 +170,25 @@ export function defineAgent(config: AgentConfig): Agent {
         if (!user) return error(401, "Unauthorized");
       }
 
+      // Composer endpoints: what the chat box may show, @ suggestions, and voice transcription.
+      const query = new URL(request.url).searchParams;
+      if (request.method === "GET" && query.has("config")) return Response.json(composerConfig(config));
+      if (request.method === "GET" && query.has("mentions")) {
+        const threadId = query.get("threadId") ?? "";
+        const ctx = { user, threadId: THREAD_ID.test(threadId) ? threadId : "", request } as ToolContext;
+        return searchMentions(config, query.get("mentions") ?? "", ctx);
+      }
+      if (request.method === "POST" && query.has("transcribe")) return transcribeAudio(config, request);
+
       if (request.method === "GET" || request.method === "DELETE") {
         const store = config.store;
-        if (!store) return error(404, "This agent has no store");
         const params = new URL(request.url).searchParams;
 
         if (request.method === "GET" && params.has("threads")) {
-          // Without auth a thread id is the only secret, so threads are never listed.
-          if (!user) return error(403, "Listing threads needs auth on the agent");
+          // `threads: null` means the server keeps no list for this caller, and the browser keeps its
+          // own: without a store, or without auth (a thread id is then the only secret, so threads
+          // are never listed). A normal answer, so it is not an error in the browser's console.
+          if (!store || !user) return Response.json({ threads: null });
           const limit = Math.min(Number(params.get("limit")) || 50, 100);
           const before = Number(params.get("before")) || undefined;
           return Response.json({ threads: await store.list(`${user.id}/`, { limit, before }) });
@@ -154,11 +197,14 @@ export function defineAgent(config: AgentConfig): Agent {
         const threadId = params.get("threadId");
         if (!threadId || !THREAD_ID.test(threadId)) return error(400, "Missing or invalid threadId");
         if (request.method === "DELETE") {
+          if (!store) return error(404, "This agent has no store");
           await store.delete(storeKey(user, threadId));
           return new Response(null, { status: 204 });
         }
+        // Without a store there is nothing saved; `stored: false` tells useAgent to keep the history itself.
+        if (!store) return Response.json({ messages: [], stored: false });
         const messages = (await store.load(storeKey(user, threadId))) ?? [];
-        return Response.json({ messages });
+        return Response.json({ messages, stored: true });
       }
 
       if (request.method !== "POST") {
@@ -212,6 +258,14 @@ export function defineAgent(config: AgentConfig): Agent {
       }
 
       const context = { user, threadId, request } as ToolContext;
+
+      // A new user message: check its files, and fill in its command and mentions on the server.
+      if (uiMessages.at(-1)?.role === "user") {
+        const prepared = await prepareUserMessage(uiMessages.at(-1)!, config, context);
+        if (typeof prepared === "string") return error(400, prepared);
+        uiMessages = [...uiMessages.slice(0, -1).map((m) => (store ? m : stripServerFields(m))), prepared];
+      }
+
       const startedAt = Date.now();
       // After an approval the reply continues the last assistant message: carry its totals forward.
       const last = uiMessages.at(-1);
@@ -221,6 +275,7 @@ export function defineAgent(config: AgentConfig): Agent {
         uiMessages,
         options: { context, denied: await deniedTools(config, context) },
         abortSignal: request.signal,
+        convertDataPart,
         originalMessages: uiMessages,
         generateMessageId: generateId,
         messageMetadata: ({ part }): LoomMessageMetadata | undefined => {

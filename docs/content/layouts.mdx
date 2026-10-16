@@ -36,18 +36,48 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 | `width` | `400` | Width in pixels. |
 | `mode` | `"overlay"` | `"push"` also makes room for the panel by padding `<body>`, on screens wider than 640px. |
 | `shortcut` | `"mod+k"` | Toggles it. `mod` is ⌘ on Mac and Ctrl elsewhere. `false` turns it off. |
-| `launcher` | `true` | A round button that opens it. Set `false` to open it your own way. |
+| `launcher` | `true` | Loom's round button that opens it. Set `false` and open it from your own UI with [`AgentTrigger`](#openers). |
+| `icon` | Loom's agent icon | The launcher's icon. |
+| `id` | the agent's name | Names it for openers. Set it when a page has two layouts for one agent. |
 | `open`, `defaultOpen`, `onOpenChange` | | Control it from your own state, or set where it starts. |
 
 ## Widget
 
-A floating launcher that opens a chat window, like a help widget. On small screens the window fills the screen.
+A floating window for the agent, opened from Loom's launcher or from your own [opener](#openers). On small screens it fills the screen.
 
 ```tsx
 <AgentWidget agent="support" position="bottom-right" />
 ```
 
-It takes `position` (`"bottom-right"` or `"bottom-left"`), plus the same `shortcut` and `open` props as the panel (no shortcut by default). Escape closes it and focus returns to the launcher.
+`position` is `"bottom-right"`, `"bottom-left"`, `"top-right"` or `"top-left"`; use a top corner when an opener in your navigation opens it. It takes the same `launcher`, `icon`, `id`, `shortcut` and `open` props as the panel (no shortcut by default). Escape closes it and focus returns to whatever opened it.
+
+## Openers
+
+Put the agent's opener wherever it belongs in your product: the navigation, a toolbar, next to a form. `AgentTrigger` opens and closes the panel or widget for that agent.
+
+```tsx app/layout.tsx
+import { AgentPanel, AgentTrigger } from "useloom/ui";
+
+<header>
+  <nav>
+    <a href="/orders">Orders</a>
+    <AgentTrigger agent="support">Ask support</AgentTrigger>
+  </nav>
+</header>
+<AgentPanel agent="support" launcher={false} />
+```
+
+It renders a button with Loom's agent icon and your label (`icon={false}` hides the icon, `icon={<YourIcon />}` replaces it), and sets `aria-expanded`. Style it with `className`. Without a label it is an icon button labelled "Open assistant".
+
+For a control of your own, use the hook:
+
+```tsx
+import { useAgentOpener } from "useloom/ui";
+
+const { open, setOpen, toggle } = useAgentOpener("support");
+```
+
+`AgentIcon` is exported too, for your own buttons.
 
 ## Inline
 
@@ -77,6 +107,35 @@ All three take these, plus `useAgent`'s options (`api`, `threadId`, `persist`).
 
 Tool calls that need [approval](/agents#approvals) show Approve and Deny buttons, and the message box waits until the request is answered.
 
+## Composer
+
+The message box is a rounded input with an attach button, a mic, and a send button that turns into stop while a reply streams. What it offers comes from the agent:
+
+- **"@"** suggests the agent's [mentions](/agents#mentions), searched on the server as you type.
+- **"/"** lists the agent's [commands](/agents#commands), plus the built-in `/new`.
+- **Attach** takes the files the agent's [`attachments`](/agents#voice-and-attachments) setting allows: pick, paste, or drop them.
+- **Mic** uses the agent's transcription model, or the browser's dictation.
+
+Arrow keys move through a menu, Enter or Tab picks, Escape closes it.
+
+| Prop | Default | Does |
+| --- | --- | --- |
+| `attachments` | `true` | Show the attach button. |
+| `voice` | `true` | Show the mic. |
+| `onCommand` | | `(name, args) => boolean`. Handle a "/" command in the browser; return `true` to keep it from being sent. |
+
+```tsx
+<AgentPanel
+  agent="support"
+  onCommand={(name, args) => {
+    if (name === "docs") {
+      router.push(`/docs?q=${encodeURIComponent(args)}`);
+      return true;
+    }
+  }}
+/>
+```
+
 ## Theming
 
 The layouts style themselves; there is no CSS file to import and no Tailwind to set up. Set any of these variables anywhere above the component, for example on `:root`:
@@ -100,7 +159,7 @@ The layouts style themselves; there is no CSS file to import and no Tailwind to 
 | `--loom-danger` | Errors. |
 | `--loom-radius`, `--loom-font`, `--loom-shadow` | Shape, type, and depth. |
 
-With `theme="system"`, the layouts follow the operating system, and a `dark` or `light` class or `data-theme` attribute on a parent element. Loom's styles live in a CSS layer, so any rule in your own stylesheet wins without `!important`.
+With `theme="system"`, the layouts follow the operating system, and a `dark` or `light` class or `data-theme` attribute on a parent element. Loom's styles live in a CSS layer between a reset and utility classes, so any rule in your own stylesheet, and Tailwind utility classes on Loom's components, win without `!important`.
 
 ## Building your own
 

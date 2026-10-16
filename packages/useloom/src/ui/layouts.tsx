@@ -5,13 +5,20 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
+  useSyncExternalStore,
+  type ButtonHTMLAttributes,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
-import { AgentChat, ChatIcon, CloseIcon, LoomStyles, cx, defaultLabels, type AgentChatProps } from "./chat";
+import { AgentChat, AgentIcon, CloseIcon, LoomStyles, cx, defaultLabels, type AgentChatProps, type AgentTheme } from "./chat";
 
 interface OpenProps {
+  /**
+   * Names this panel or widget for `<AgentTrigger>` and `useAgentOpener`, which open it from
+   * anywhere on the page. Defaults to the agent's name.
+   */
+  id?: string;
   /** Controlled open state. Leave out to let the component manage it. */
   open?: boolean;
   /** Initial open state when uncontrolled. Default false. */
@@ -22,6 +29,13 @@ interface OpenProps {
    * "ctrl+shift+l". `false` turns it off.
    */
   shortcut?: string | false;
+  /**
+   * Show Loom's floating button that opens it. Set `false` to open it from your own UI instead,
+   * e.g. an `<AgentTrigger>` in your navigation.
+   */
+  launcher?: boolean;
+  /** Icon on the launcher. Defaults to Loom's agent icon. */
+  icon?: ReactNode;
 }
 
 export interface AgentPanelProps extends Omit<AgentChatProps, "onClose">, OpenProps {
@@ -34,16 +48,16 @@ export interface AgentPanelProps extends Omit<AgentChatProps, "onClose">, OpenPr
    * on screens wider than 640px.
    */
   mode?: "overlay" | "push";
-  /** Show a round button that opens the panel. Default true; set false to open it your own way. */
-  launcher?: boolean;
 }
 
-/** A panel docked to the side of the page, like an assistant built into the product. */
+/** A panel docked to the side of the page: the agent built into your product. */
 export function AgentPanel({
+  id,
   side = "right",
   width = 400,
   mode = "overlay",
   launcher = true,
+  icon,
   open,
   defaultOpen = false,
   onOpenChange,
@@ -53,7 +67,7 @@ export function AgentPanel({
   labels,
   ...chat
 }: AgentPanelProps) {
-  const [isOpen, setOpen] = useOpenState(open, defaultOpen, onOpenChange);
+  const [isOpen, setOpen] = useOpenState(id ?? chat.agent, open, defaultOpen, onOpenChange);
   const input = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -85,7 +99,7 @@ export function AgentPanel({
           aria-label={labels?.open ?? defaultLabels.open}
           onClick={() => setOpen(true)}
         >
-          <ChatIcon />
+          {icon ?? <AgentIcon />}
         </button>
       ) : null}
       <aside
@@ -109,13 +123,19 @@ export function AgentPanel({
 }
 
 export interface AgentWidgetProps extends Omit<AgentChatProps, "onClose">, OpenProps {
-  /** Corner for the launcher and the chat window. Default "bottom-right". */
-  position?: "bottom-right" | "bottom-left";
+  /**
+   * Corner for the launcher and the agent's window. Default "bottom-right". Use a top corner when
+   * an `<AgentTrigger>` in your navigation opens it.
+   */
+  position?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
 }
 
-/** A floating launcher that opens a chat window, like a help widget. */
+/** A floating window for the agent, opened from a launcher or from anywhere with `<AgentTrigger>`. */
 export function AgentWidget({
+  id,
   position = "bottom-right",
+  launcher = true,
+  icon,
   open,
   defaultOpen = false,
   onOpenChange,
@@ -125,7 +145,7 @@ export function AgentWidget({
   labels,
   ...chat
 }: AgentWidgetProps) {
-  const [isOpen, setOpen] = useOpenState(open, defaultOpen, onOpenChange);
+  const [isOpen, setOpen] = useOpenState(id ?? chat.agent, open, defaultOpen, onOpenChange);
   const input = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const dialogId = useId();
@@ -150,41 +170,131 @@ export function AgentWidget({
       >
         <AgentChat {...chat} labels={labels} theme={theme} inputRef={input} onClose={() => setOpen(false)} />
       </div>
+      {launcher ? (
+        <button
+          ref={launcherRef}
+          type="button"
+          className="loom-root loom-launcher"
+          data-theme={theme}
+          data-position={position}
+          aria-label={isOpen ? (labels?.close ?? defaultLabels.close) : (labels?.open ?? defaultLabels.open)}
+          aria-expanded={isOpen}
+          aria-controls={dialogId}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {isOpen ? <CloseIcon size={22} /> : (icon ?? <AgentIcon />)}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** The agent in a container of its own, for a page or a card. */
+export function AgentInline({ className, ...props }: AgentChatProps) {
+  return <AgentChat {...props} className={cx("loom-inline", className)} />;
+}
+
+export interface AgentTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
+  /** The panel or widget it opens: its `id`, which defaults to its agent's name. */
+  agent: string;
+  /** Icon before the label. Defaults to Loom's agent icon; `false` for none. */
+  icon?: ReactNode | false;
+  theme?: AgentTheme;
+}
+
+/**
+ * Opens and closes an `AgentPanel` or `AgentWidget` from anywhere: your navigation, a toolbar, a
+ * page. Style it with `className`; your styles win over Loom's.
+ *
+ *   <AgentTrigger agent="support">Ask support</AgentTrigger>
+ */
+export function AgentTrigger({ agent, icon, theme = "system", className, children, ...button }: AgentTriggerProps) {
+  const { open, toggle } = useAgentOpener(agent);
+  return (
+    <>
+      <LoomStyles />
       <button
-        ref={launcherRef}
         type="button"
-        className="loom-root loom-launcher"
+        aria-label={children ? undefined : defaultLabels.open}
+        {...button}
+        className={cx("loom-root loom-trigger", className)}
         data-theme={theme}
-        data-position={position}
-        aria-label={isOpen ? (labels?.close ?? defaultLabels.close) : (labels?.open ?? defaultLabels.open)}
-        aria-expanded={isOpen}
-        aria-controls={dialogId}
-        onClick={() => setOpen((v) => !v)}
+        data-icon-only={!children || undefined}
+        aria-expanded={open}
+        onClick={toggle}
       >
-        {isOpen ? <CloseIcon size={22} /> : <ChatIcon />}
+        {icon === false ? null : (icon ?? <AgentIcon size={16} />)}
+        {children}
       </button>
     </>
   );
 }
 
-/** A chat that fills its container, for a page or a card of its own. */
-export function AgentInline({ className, ...props }: AgentChatProps) {
-  return <AgentChat {...props} className={cx("loom-inline", className)} />;
+// Open state shared by each panel or widget and its openers, by id.
+const openStates = new Map<string, boolean>();
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+function setShared(id: string, open: boolean | undefined) {
+  if (openStates.get(id) === open) return;
+  if (open === undefined) openStates.delete(id);
+  else openStates.set(id, open);
+  for (const listener of listeners) listener();
 }
 
-function useOpenState(open: boolean | undefined, defaultOpen: boolean, onOpenChange?: (open: boolean) => void) {
-  const [inner, setInner] = useState(defaultOpen);
-  const value = open ?? inner;
+/**
+ * Open state of the `AgentPanel` or `AgentWidget` with this id (its agent's name by default), for
+ * openers of your own: `const { open, toggle } = useAgentOpener("support")`.
+ */
+export function useAgentOpener(id: string) {
+  const open = useSyncExternalStore(
+    subscribe,
+    () => openStates.get(id) ?? false,
+    () => false,
+  );
+  const setOpen = useCallback((next: boolean) => setShared(id, next), [id]);
+  const toggle = useCallback(() => setShared(id, !(openStates.get(id) ?? false)), [id]);
+  return { open, setOpen, toggle };
+}
+
+/** A layout's open state: controlled by `open`, or shared by id with its openers. */
+function useOpenState(id: string, open: boolean | undefined, defaultOpen: boolean, onOpenChange?: (open: boolean) => void) {
+  const shared = useSyncExternalStore(
+    subscribe,
+    () => openStates.get(id),
+    () => undefined,
+  );
+  const value = open ?? shared ?? defaultOpen;
   const current = useRef(value);
   current.current = value;
   const notify = useRef(onOpenChange);
   notify.current = onOpenChange;
-  const set = useCallback((next: boolean | ((open: boolean) => boolean)) => {
-    const v = typeof next === "function" ? next(current.current) : next;
-    if (v === current.current) return;
-    setInner(v);
-    notify.current?.(v);
-  }, []);
+
+  // Register with openers on mount, and forget the state when the layout goes away.
+  useEffect(() => {
+    if (!openStates.has(id)) setShared(id, current.current);
+    return () => setShared(id, undefined);
+  }, [id]);
+
+  // Controlled: mirror `open` for openers, and report what an opener asks for.
+  useEffect(() => {
+    if (open !== undefined) setShared(id, open);
+  }, [id, open]);
+  useEffect(() => {
+    if (open !== undefined && shared !== undefined && shared !== open) notify.current?.(shared);
+  }, [open, shared]);
+
+  const set = useCallback(
+    (next: boolean | ((open: boolean) => boolean)) => {
+      const v = typeof next === "function" ? next(current.current) : next;
+      if (v === current.current) return;
+      if (open === undefined) setShared(id, v);
+      notify.current?.(v);
+    },
+    [id, open],
+  );
   return [value, set] as const;
 }
 

@@ -134,10 +134,13 @@ describe("thread endpoints", () => {
     expect(await store.load("ada/t1")).toBeNull();
   });
 
-  it("never lists threads without auth, and rejects thread ids with slashes", async () => {
+  it("never lists threads without auth (answering threads: null), and rejects thread ids with slashes", async () => {
     const store = memoryStore();
     const agent = defineAgent({ model: replyWith("ok"), store });
-    expect((await agent.fetch(new Request("http://x/?threads"))).status).toBe(403);
+    // Not an error: the browser keeps its own list instead.
+    const listed = await agent.fetch(new Request("http://x/?threads"));
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toEqual({ threads: null });
     expect((await agent.fetch(new Request("http://x/?threadId=a/b"))).status).toBe(400);
     const post = new Request("http://x/", {
       method: "POST",

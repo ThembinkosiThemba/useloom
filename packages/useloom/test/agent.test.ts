@@ -124,6 +124,18 @@ describe("defineAgent", () => {
   });
 });
 
+describe("without a store", () => {
+  it("answers history and thread-list requests without error statuses", async () => {
+    const agent = defineAgent({ model: new MockLanguageModelV4({ doStream: async () => textReply("x") }) });
+    const thread = await agent.fetch(new Request("http://test/?threadId=t1"));
+    expect(thread.status).toBe(200);
+    expect(await thread.json()).toEqual({ messages: [], stored: false });
+    const threads = await agent.fetch(new Request("http://test/?threads"));
+    expect(threads.status).toBe(200);
+    expect(await threads.json()).toEqual({ threads: null });
+  });
+});
+
 describe("createRouteHandler", () => {
   it("dispatches by agent name and 404s on unknown names", async () => {
     const support = defineAgent({

@@ -12,7 +12,7 @@ const saved: UIMessage[] = [
 let requests: string[];
 let posts: { id: string; message?: any; messages?: any[] }[];
 
-/** Fakes an agent endpoint. `listed` is what `?threads` returns; null answers 403 (no auth). */
+/** Fakes an agent endpoint. `listed` is what `?threads` returns; null means the server keeps no list. */
 function serve(threads: Record<string, UIMessage[]>, status = 200, listed: unknown[] | null = null) {
   vi.stubGlobal(
     "fetch",
@@ -49,7 +49,7 @@ function serve(threads: Record<string, UIMessage[]>, status = 200, listed: unkno
       }
       requests.push(`${url.pathname}?${url.searchParams}`);
       if (url.searchParams.has("threads")) {
-        return listed ? Response.json({ threads: listed }) : new Response("{}", { status: 403 });
+        return Response.json({ threads: listed });
       }
       if (status !== 200) return new Response("{}", { status });
       return Response.json({ messages: threads[url.searchParams.get("threadId") ?? ""] ?? [] });

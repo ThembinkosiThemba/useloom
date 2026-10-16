@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentInline, AgentPanel, AgentWidget } from "../src/ui/index";
+import { useState } from "react";
+import { AgentInline, AgentPanel, AgentTrigger, AgentWidget } from "../src/ui/index";
 
 let posts: any[];
 
@@ -146,5 +147,77 @@ describe("AgentPanel", () => {
     render(<AgentPanel agent="support" mode="push" width={360} defaultOpen />);
     expect(document.documentElement.dataset.loomPush).toBe("right");
     expect(document.documentElement.style.getPropertyValue("--loom-push")).toBe("360px");
+  });
+});
+
+describe("AgentTrigger", () => {
+  it("opens a panel from anywhere, e.g. the navigation, with no launcher", async () => {
+    serve();
+    const { container } = render(
+      <>
+        <nav>
+          <AgentTrigger agent="support">Ask support</AgentTrigger>
+        </nav>
+        <AgentPanel agent="support" launcher={false} />
+      </>,
+    );
+    const panel = container.querySelector("aside")!;
+    expect(screen.queryByRole("button", { name: "Open assistant" })).toBeNull();
+
+    const trigger = screen.getByRole("button", { name: "Ask support" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(panel.dataset.open).toBe("true");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(panel.dataset.open).toBe("false");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("opens a widget by its id, and an icon-only trigger has a label", () => {
+    serve();
+    render(
+      <>
+        <AgentTrigger agent="help" />
+        <AgentWidget id="help" agent="support" launcher={false} position="top-right" />
+      </>,
+    );
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    fireEvent.click(screen.getByRole("button", { name: "Open assistant" }));
+    expect(dialog.hidden).toBe(false);
+    expect(dialog.dataset.position).toBe("top-right");
+  });
+
+  it("tells a controlled panel what the trigger asks for", () => {
+    serve();
+    const changes: boolean[] = [];
+    function Controlled() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <AgentTrigger agent="support">Ask</AgentTrigger>
+          <AgentPanel
+            agent="support"
+            open={open}
+            onOpenChange={(next) => {
+              changes.push(next);
+              setOpen(next);
+            }}
+          />
+        </>
+      );
+    }
+    const { container } = render(<Controlled />);
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(changes).toEqual([true]);
+    expect(container.querySelector("aside")!.dataset.open).toBe("true");
+  });
+
+  it("uses the agent icon on the launcher, not a chat bubble", () => {
+    serve();
+    render(<AgentWidget agent="support" />);
+    const svg = screen.getByRole("button", { name: "Open assistant" }).querySelector("svg")!;
+    expect(svg.getAttribute("fill")).toBe("currentColor");
   });
 });

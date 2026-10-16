@@ -6,7 +6,7 @@
  * setup and nothing leaks onto the rest of the page. Theme values are inlined (no :root variables),
  * and Streamdown's shadcn-style tokens map to Loom's theme, so replies follow the --loom-* variables.
  */
-@import "tailwindcss/theme.css" layer(loom.theme) theme(inline);
+@import "tailwindcss/theme.css" layer(components.loom.theme) theme(inline);
 
 @source "../../node_modules/streamdown/dist/*.js";
 
@@ -21,7 +21,7 @@
   --color-sidebar: var(--_surface);
 }
 
-@layer loom.utilities {
+@layer components.loom.utilities {
   .loom-chat {
     @tailwind utilities;
   }

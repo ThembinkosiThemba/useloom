@@ -9,9 +9,19 @@ import {
 } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LoomMessageMetadata, LoomUIMessage } from "./agent";
+import type { ComposerConfig, Mention } from "./composer";
 import { threadTitle, type ThreadSummary } from "./store";
 
+export type { ComposerConfig, Mention } from "./composer";
 export type { ThreadSummary } from "./store";
+
+/** A message to send: text, plus optional files, @mentions and a / command. */
+export interface AgentMessageInput {
+  text: string;
+  files?: File[];
+  mentions?: Mention[];
+  command?: { name: string; args: string };
+}
 
 /** A tool call waiting for the user to approve or deny it. */
 export interface PendingApproval {
@@ -40,6 +50,8 @@ export interface UseAgentOptions {
    * user's threads; without it, Loom lists the threads this browser started. Default false.
    */
   listThreads?: boolean;
+  /** Load what the agent offers the chat box (commands, mentions, voice, attachments) into `composer`. Default false. */
+  composer?: boolean;
 }
 
 /**
@@ -49,6 +61,8 @@ export interface UseAgentOptions {
  * - `pendingApprovals`, `approve(id)`, and `deny(id, reason)` for tools that need approval;
  *   the conversation continues on its own once every pending call is answered
  * - `usage`: token totals for the thread. Each assistant message's `metadata` has its own.
+ * - `send({ text, files, mentions, command })`, `searchMentions(query)` and `transcribe(audio)`, plus
+ *   `composer` (with `composer: true`) for the agent's commands, mentions, voice and attachments
  */
 export function useAgent(name: string, options: UseAgentOptions = {}) {
   const api = options.api ?? `/api/agents/${encodeURIComponent(name)}`;
@@ -160,6 +174,64 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
     [addToolApprovalResponse],
   );
 
+  const [composer, setComposer] = useState<ComposerConfig | null>(null);
+  useEffect(() => {
+    if (!options.composer) return;
+    let cancelled = false;
+    fetch(withQuery(api, "config"))
+      .then((res) => (res.ok ? (res.json() as Promise<ComposerConfig>) : null))
+      // An older server (or another endpoint) may answer with something else: show only the basics then.
+      .then((config) => !cancelled && setComposer(config && Array.isArray(config.commands) ? config : null))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, options.composer]);
+
+  const searchMentions = useCallback(
+    async (query: string): Promise<Mention[]> => {
+      try {
+        const res = await fetch(withQuery(api, `mentions=${encodeURIComponent(query)}&threadId=${encodeURIComponent(threadId)}`));
+        if (!res.ok) return [];
+        const body = (await res.json()) as { mentions?: Mention[] };
+        return Array.isArray(body.mentions) ? body.mentions : [];
+      } catch {
+        return [];
+      }
+    },
+    [api, threadId],
+  );
+
+  /** Sends recorded audio to the agent's transcription model and returns the text. */
+  const transcribe = useCallback(
+    async (audio: Blob): Promise<string> => {
+      const res = await fetch(withQuery(api, "transcribe"), {
+        method: "POST",
+        headers: { "content-type": audio.type || "application/octet-stream" },
+        body: audio,
+      });
+      if (!res.ok) throw new Error(`Transcription failed (${res.status})`);
+      return ((await res.json()) as { text: string }).text;
+    },
+    [api],
+  );
+
+  const { sendMessage } = chat;
+  /** Sends text with files, @mentions and a / command. The server fills in what they mean. */
+  const send = useCallback(
+    async ({ text, files = [], mentions = [], command }: AgentMessageInput) => {
+      const parts: LoomUIMessage["parts"] = [];
+      for (const file of files) {
+        parts.push({ type: "file", mediaType: file.type || "application/octet-stream", filename: file.name, url: await dataUrl(file) });
+      }
+      if (text) parts.push({ type: "text", text });
+      if (command) parts.push({ type: "data-command", data: { name: command.name, args: command.args } });
+      for (const m of mentions) parts.push({ type: "data-mention", data: m });
+      if (parts.length) await sendMessage({ parts });
+    },
+    [sendMessage],
+  );
+
   const pendingApprovals = useMemo(() => findPendingApprovals(messages), [messages]);
   const usage = useMemo(() => sumUsage(messages), [messages]);
 
@@ -175,6 +247,10 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
     approve,
     deny,
     usage,
+    composer,
+    send,
+    searchMentions,
+    transcribe,
   };
 }
 
@@ -208,8 +284,8 @@ export function sumUsage(messages: LoomUIMessage[]): ThreadUsage {
 }
 
 /**
- * Fetches a saved thread. `stored` is true when the agent keeps threads on the server. Agents
- * without a store (404) and failed requests yield no messages.
+ * Fetches a saved thread. `stored` is true when the agent keeps threads on the server: it says so
+ * in the answer (older servers answered 404 without a store). Failed requests yield no messages.
  */
 export async function loadThread(
   api: string,
@@ -218,8 +294,8 @@ export async function loadThread(
   try {
     const res = await fetch(withQuery(api, `threadId=${encodeURIComponent(threadId)}`));
     if (!res.ok) return { messages: [], stored: false };
-    const body = (await res.json()) as { messages?: LoomUIMessage[] };
-    return { messages: Array.isArray(body.messages) ? body.messages : [], stored: true };
+    const body = (await res.json()) as { messages?: LoomUIMessage[]; stored?: boolean };
+    return { messages: Array.isArray(body.messages) ? body.messages : [], stored: body.stored !== false };
   } catch {
     return { messages: [], stored: false };
   }
@@ -235,6 +311,15 @@ async function fetchThreads(api: string): Promise<ThreadSummary[] | null> {
   } catch {
     return null;
   }
+}
+
+function dataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 }
 
 function withQuery(api: string, query: string) {
