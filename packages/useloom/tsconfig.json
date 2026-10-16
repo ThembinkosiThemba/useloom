@@ -19,6 +19,12 @@
     "paths": {
       "useloom": [
         "./src/index.ts"
+      ],
+      "useloom/react": [
+        "./src/react.ts"
+      ],
+      "useloom/ui": [
+        "./src/ui/index.ts"
       ]
     }
   },

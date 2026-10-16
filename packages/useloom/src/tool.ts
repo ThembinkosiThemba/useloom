@@ -1,5 +1,5 @@
 import { tool as aiTool, type Tool, type ToolExecutionOptions } from "ai";
-import type { Caller } from "./agent";
+import type { Access, Caller } from "./agent";
 
 /** What a tool knows about the request it runs in. Tools receive it as `context`. */
 export type ToolContext<User = Caller> = {
@@ -20,15 +20,33 @@ export type Approval<Input = any> =
   | boolean
   | ((input: Input, ctx: ToolContext) => boolean | Promise<boolean>);
 
+/** Rules a tool carries with it. The agent's `approval` and `access` maps override them by name. */
+export interface ToolPolicy<Input = any> {
+  approval?: Approval<Input>;
+  access?: Access;
+}
+
+// Kept beside the tool rather than on it: the tool stays a plain AI SDK tool.
+const policies = new WeakMap<object, ToolPolicy>();
+
+/** The `approval` and `access` a tool was defined with, if any. */
+export function toolPolicy(value: unknown): ToolPolicy | undefined {
+  return typeof value === "object" && value !== null ? policies.get(value) : undefined;
+}
+
 /**
- * The AI SDK's `tool()`, with `context` typed as Loom's {@link ToolContext}. It returns a plain
- * AI SDK tool, so tools from `ai`, providers and MCP servers work alongside it.
+ * The AI SDK's `tool()`, with `context` typed as Loom's {@link ToolContext}, and optional rules
+ * that travel with the tool, typed by its input:
  *
  *   tool({
- *     description: "Look up an order",
- *     inputSchema: z.object({ id: z.string() }),
- *     execute: async ({ id }, { context }) => orders.find(id, context.user),
+ *     description: "Refund an order",
+ *     inputSchema: z.object({ orderId: z.string(), amount: z.number() }),
+ *     approval: (input) => input.amount > 100, // the user approves large refunds
+ *     access: (user) => user.role === "admin", // only admins get this tool
+ *     execute: async ({ orderId }, { context }) => payments.refund(orderId, context.user),
  *   })
+ *
+ * It returns a plain AI SDK tool, so tools from `ai`, providers and MCP servers work alongside it.
  */
 export function tool<Input, Output>(
   definition: Tool<Input, Output, ToolContext> & {
@@ -36,7 +54,14 @@ export function tool<Input, Output>(
       input: Input,
       options: ToolExecutionOptions<ToolContext>,
     ) => AsyncIterable<Output> | PromiseLike<Output> | Output;
+    /** Ask the user before this tool runs: always (`true`), or when the function says so. */
+    approval?: Approval<NoInfer<Input>>;
+    /** Which callers get this tool at all. A tool a caller may not use is never shown to the model. */
+    access?: Access;
   },
 ): Tool<Input, Output, ToolContext> {
-  return aiTool(definition);
+  const { approval, access, ...rest } = definition;
+  const created = aiTool(rest as Tool<Input, Output, ToolContext>);
+  if (approval !== undefined || access !== undefined) policies.set(created, { approval, access });
+  return created;
 }

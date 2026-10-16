@@ -7,12 +7,18 @@ Every folder in `agents/` is an agent. The folder name is the agent's name and i
 
 ```
 agents/support/
-  instructions.md     system instructions, plain markdown (optional)
-  agent.ts            model, auth, connectors, store (required)
-  tools/*.ts          one tool per file (optional)
+  instructions.md       system instructions, plain markdown (optional)
+  agent.ts              model, auth, connectors, store (required)
+  tools/                tools, in files and folders you organize (optional)
+    lookup-order.ts       one tool: lookupOrder
+    orders.ts             several tools: cancelOrder, trackOrder
+    billing/              a folder, and a toolset if you want one
+      refunds.ts
+  _lib/                 skipped: helpers
+agents/_shared/         skipped: tools several agents use
 ```
 
-Folders and tool files whose names start with `_` are skipped, so you can keep drafts and shared helpers beside your agents.
+Folders and files whose names start with `_` are skipped, so you can keep drafts and shared helpers beside your agents.
 
 ## agent.ts
 
@@ -37,12 +43,14 @@ export default defineAgent({
 | `model` | Any AI SDK language model instance. See [Models](/models). |
 | `instructions` | System instructions, if you don't use `instructions.md`. Set one or the other, not both. |
 | `tools` | AI SDK tools defined inline, in addition to `tools/`. |
+| `toolsets` | Groups of tools the model loads only when it needs them. See [Toolsets](#toolsets). |
+| `context` | What the model should know about this request, added to the instructions. See [Context](#context). |
 | `connectors` | Tool bundles for external systems. See [Stores and connectors](/data). |
 | `store` | Where threads are saved. See [Stores and connectors](/data). |
 | `auth` | Reads the caller from your app's session. Returns the user, or `null` for `401`. See [Auth and access](/auth). |
-| `access` | Which callers get which tools, by name. See [Auth and access](/auth#access). |
+| `access` | Which callers get which tools, by name. Overrides a tool's own rule. See [Auth and access](/auth#access). |
 | `maxSteps` | Most model steps per request. Defaults to the AI SDK's 20. |
-| `approval` | Which tools need the user's approval, by name. See [Approvals](#approvals). |
+| `approval` | Which tools need the user's approval, by name. Overrides a tool's own rule. See [Approvals](#approvals). |
 | `approvalSecret` | Signs approvals. Defaults to `LOOM_APPROVAL_SECRET`. |
 | `mentions` | What "@" suggests in the chat, and what the model learns about each mention. See [Mentions](#mentions). |
 | `commands` | "/" commands and the prompt each one sends. See [Commands](#commands). |
@@ -55,26 +63,100 @@ The agent's system instructions. Write them as you would brief a colleague. Loom
 
 ## tools/
 
-Each file default-exports a tool. The file name becomes the tool name in camelCase: `tools/lookup-order.ts` is `lookupOrder`.
+Put tools in `tools/`, in any files and folders you like. A file can hold one tool or several.
 
-```ts
+- A **default export** is named after its file in camelCase: `tools/lookup-order.ts` is `lookupOrder`. An `index.ts` is named after its folder: `tools/billing/index.ts` is `billing`.
+- Each **named export** that is a tool is named by its export, like `GET` and `POST` in a Next.js route file. Other exports, such as constants and schemas, are ignored.
+- **Folders only organize.** They never change a tool's name, so moving a file can't break your `approval` rules, `access` rules or saved threads.
+
+```ts agents/support/tools/orders.ts
 import { tool } from "useloom";
 import { z } from "zod";
 
-export default tool({
-  description: "Look up an order by its id",
+export const trackOrder = tool({
+  description: "Where an order is",
   inputSchema: z.object({ id: z.string() }),
-  execute: async ({ id }, { context }) => db.orders.find(id, { for: context.user }),
+  execute: async ({ id }, { context }) => db.orders.track(id, { for: context.user }),
+});
+
+export const cancelOrder = tool({
+  description: "Cancel an order that hasn't shipped",
+  inputSchema: z.object({ id: z.string() }),
+  approval: true, // the user approves every cancellation
+  execute: async ({ id }, { context }) => db.orders.cancel(id, { by: context.user }),
 });
 ```
 
 Loom's `tool()` is the AI SDK's `tool()` with `context` typed for you. `context` holds `user` (from [`auth`](/auth)), `threadId`, and `request`; the AI SDK's own `abortSignal`, `toolCallId` and `messages` sit beside it.
 
-Any AI SDK tool works here and in `tools` on the agent: one from `ai`'s `tool()`, a provider's built-in tool such as web search, or tools from an MCP client. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide.
+Any AI SDK tool works here and in `tools` on the agent: one from `ai`'s `tool()`, a provider's built-in tool such as web search, or tools from an MCP client. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide, naming both files. A file in `tools/` that exports no tools is an error too; start its name with `_` if it holds helpers.
+
+### Rules on the tool
+
+A tool can carry its own `approval` and `access` rules, typed by its input and your [user type](/auth#type-the-user-once). They live next to the code they guard, and move with it:
+
+```ts agents/support/tools/billing/refunds.ts
+export const refundOrder = tool({
+  description: "Refund an order",
+  inputSchema: z.object({ orderId: z.string(), amount: z.number() }),
+  approval: (input) => input.amount > 100, // ask the user for large refunds
+  access: (user) => user.role !== "viewer", // viewers never get this tool
+  execute: async ({ orderId, amount }, { context }) => payments.refund(orderId, amount, context.user),
+});
+```
+
+The agent's `approval` and `access` settings override a tool's rules by name, so one agent can relax or tighten a shared tool.
+
+### Shared tools
+
+Tools that several agents use are plain modules. Keep them in `agents/_shared/` (or anywhere in your app) and re-export them from each agent's `tools/`:
+
+```ts agents/support/tools/orders.ts
+export { trackOrder, cancelOrder } from "../../_shared/tools/orders";
+```
+
+```ts agents/sales/tools/orders.ts
+export * from "../../_shared/tools/orders"; // every tool in the file
+```
+
+Each agent gets exactly the tools it re-exports, with their names and rules, and the registry types them.
+
+## Toolsets
+
+Every tool's description goes to the model on every call. With dozens of tools that costs tokens, and the model picks less accurately. A toolset keeps a group of tools out of the call until the model loads it:
+
+```ts agents/support/agent.ts
+defineAgent({
+  model,
+  toolsets: {
+    billing: { description: "Refunds, invoices and payment methods" },
+    shipping: { description: "Carriers, labels and delivery changes", tools: ["changeAddress", "createLabel"] },
+  },
+});
+```
+
+Without `tools`, a toolset takes the tools in the folder of the same name: `billing` is everything under `tools/billing/`. Until it is loaded, the model sees one built-in tool, `loadTools`, that lists each toolset and its description. Once the model loads one, its tools are available for the rest of the thread. Tools outside any toolset are always available, and `access` still applies: a caller never sees a tool they may not use, loaded or not. The layouts don't show `loadTools` calls.
+
+## Context
+
+In-product agents need to know who they're talking to and where. `context` runs on the server for every call and adds its text to the instructions:
+
+```ts agents/support/agent.ts
+defineAgent({
+  model,
+  auth,
+  context: async ({ user, client }) => {
+    const account = await accounts.get(user.accountId);
+    return `The user is ${user.name}, on the ${account.plan} plan. They are looking at ${client.page ?? "the dashboard"}.`;
+  },
+});
+```
+
+`client` is what the browser sent with the message, through `useAgent`'s or a layout's `context` prop, for example `<AgentPanel agent="support" context={{ page: pathname }} />`. It is a JSON object of up to 8 KB, and it is a hint: anyone can send anything, so never use it to decide access. Read what matters (the user, their account) on the server.
 
 ## Approvals
 
-Any tool can wait for the user's approval before it runs. List it by name in the agent's `approval`:
+Any tool can wait for the user's approval before it runs. Set `approval` on the tool ([above](#rules-on-the-tool)), or list it by name in the agent's `approval`:
 
 ```ts agents/support/agent.ts
 defineAgent({
@@ -87,7 +169,7 @@ defineAgent({
 });
 ```
 
-`approval` covers tools from `tools/`, `agent.ts` and connectors. A rule is `true` or a function of the tool's input and the request context (`user`, `threadId`, `request`). Connectors can set defaults, such as Supabase writes; the agent's setting wins. A name the agent does not have fails the first request.
+`approval` covers tools from `tools/`, `agent.ts` and connectors. A rule is `true` or a function of the tool's input and the request context (`user`, `threadId`, `request`). Connectors can set defaults, such as Supabase writes. The agent's setting wins over a tool's own rule, which wins over a connector's default. A name the agent does not have fails the first request.
 
 When a tool needs approval, the reply stops with that tool call waiting. `useAgent` lists it in `pendingApprovals`; call `approve(id)` or `deny(id, reason)` and the conversation continues by itself. A denied tool never runs, and the model is told it was denied.
 
@@ -164,6 +246,18 @@ The server checks every file against these rules and accepts only files sent inl
 ## The registry
 
 Loom turns `agents/` into a registry at `.loom/agents.ts`, which imports each `agent.ts` and tool and inlines `instructions.md`. In Next.js, `withLoom` keeps it current; elsewhere, run `loom dev` while developing and `loom gen` before you build. Add `.loom/` to your `.gitignore`.
+
+The registry also types the client. `useAgent("suport")` is a type error, and each agent's tool calls are typed by name, input and output:
+
+```tsx
+const { messages } = useAgent("support");
+
+for (const part of message.parts) {
+  if (part.type === "tool-trackOrder" && part.state === "output-available") {
+    part.output.eta; // typed from the tool's execute
+  }
+}
+```
 
 Always serve agents from the registry. Importing `agent.ts` directly skips the folder's `instructions.md` and `tools/`.
 

@@ -37,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 | `mode` | `"overlay"` | `"push"` also makes room for the panel by padding `<body>`, on screens wider than 640px. |
 | `shortcut` | `"mod+k"` | Toggles it. `mod` is ⌘ on Mac and Ctrl elsewhere. `false` turns it off. |
 | `launcher` | `true` | Loom's round button that opens it. Set `false` and open it from your own UI with [`AgentTrigger`](#openers). |
-| `icon` | Loom's agent icon | The launcher's icon. |
+| `icon` | Loom's terminal mark | The agent's icon: on the launcher, and on this panel's [openers](#openers) that have none of their own. Any element. |
 | `id` | the agent's name | Names it for openers. Set it when a page has two layouts for one agent. |
 | `open`, `defaultOpen`, `onOpenChange` | | Control it from your own state, or set where it starts. |
 
@@ -67,7 +67,21 @@ import { AgentPanel, AgentTrigger } from "useloom/ui";
 <AgentPanel agent="support" launcher={false} />
 ```
 
-It renders a button with Loom's agent icon and your label (`icon={false}` hides the icon, `icon={<YourIcon />}` replaces it), and sets `aria-expanded`. Style it with `className`. Without a label it is an icon button labelled "Open assistant".
+It renders a button with the agent's icon and your label, and sets `aria-expanded`. Style it with `className`. Without a label it is an icon button labelled "Open assistant".
+
+The icon is the panel's or widget's `icon`, so set it once there; otherwise Loom's terminal mark. `icon={<YourIcon />}` on a trigger replaces it for that trigger, and `icon={false}` hides it. Any element works, from any icon library:
+
+```tsx
+import { Bot } from "lucide-react";
+
+<AgentPanel agent="support" launcher={false} icon={<Bot size={22} />} />
+<AgentTrigger agent="support">Ask support</AgentTrigger> {/* shows the Bot icon */}
+
+// Google's Material Symbols, loaded as a font:
+<AgentWidget agent="support" icon={<span className="material-symbols-rounded">smart_toy</span>} />
+```
+
+Icons inside a trigger are sized to it (16px).
 
 For a control of your own, use the hook:
 
@@ -77,7 +91,7 @@ import { useAgentOpener } from "useloom/ui";
 const { open, setOpen, toggle } = useAgentOpener("support");
 ```
 
-`AgentIcon` is exported too, for your own buttons.
+`AgentIcon`, Loom's terminal mark, is exported too, for your own buttons.
 
 ## Inline
 
@@ -91,11 +105,12 @@ A chat that fills its container, for a page or a card of its own. Give the conta
 
 ## Shared props
 
-All three take these, plus `useAgent`'s options (`api`, `threadId`, `persist`).
+All three take these, plus `useAgent`'s options (`api`, `threadId`, `persist`, `context`).
 
 | Prop | Does |
 | --- | --- |
-| `agent` | The agent's name, as in `agents/<name>`. |
+| `agent` | The agent's name, as in `agents/<name>`. Checked against your agents once the [registry](/agents#the-registry) is generated. |
+| `context` | Where the user is, sent with every message, e.g. `{{ page: pathname }}`. The agent's [`context`](/agents#context) reads it. A hint, never trusted for access. |
 | `title` | Header text. |
 | `suggestions` | Prompts shown on an empty chat. Clicking one sends it. |
 | `history` | Show past chats. Default `true`; needs a [store](/data). With `auth`, the list comes from the server; without it, from the threads this browser started. |

@@ -4,7 +4,10 @@ import {
   generateId,
   isStepCount,
   isToolUIPart,
+  jsonSchema,
+  tool as aiTool,
   validateUIMessages,
+  type ModelMessage,
   type LanguageModel,
   type LanguageModelUsage,
   type ToolApprovalConfiguration,
@@ -26,8 +29,9 @@ import {
   type MentionsConfig,
 } from "./composer";
 import type { Connector } from "./connector";
+import { LOAD_TOOLS, toolNameFromPath } from "./names";
 import type { Store } from "./store";
-import type { Approval, ToolContext } from "./tool";
+import { toolPolicy, type Approval, type ToolContext } from "./tool";
 
 /** Any AI SDK language model instance. Strings are rejected: Loom never routes them implicitly. */
 export type AgentModel = Exclude<LanguageModel, string>;
@@ -84,11 +88,39 @@ export interface LoomMessageMetadata {
 
 export type LoomUIMessage = UIMessage<LoomMessageMetadata, LoomDataParts>;
 
-interface AgentOptions {
+/** What the browser says about where the user is, e.g. `{ page: "/orders/42" }`. Untrusted: a hint only. */
+export type ClientContext = Record<string, unknown>;
+
+/** What `context` gets: the request's tool context, plus the browser's hints. */
+export type RequestContext = ToolContext & { client: ClientContext };
+
+/**
+ * A group of tools the model loads when it needs them, so a large agent sends only a few tools
+ * with each call. Until then the model sees the toolset's name and description.
+ */
+export interface Toolset {
+  /** What the tools are for. The model reads it to decide when to load them. */
+  description: string;
+  /** Tool names. Defaults to the tools under the agent's `tools/<toolset name>/` folder. */
+  tools?: string[];
+}
+
+interface AgentOptions<TOOLS extends ToolSet = ToolSet> {
   model: AgentModel;
   instructions?: string;
+  /**
+   * What the model should know about this request, added to the instructions on every call: the
+   * user's plan, their team, the page they are on (`ctx.client`, sent by the browser). Runs on the
+   * server with the caller. Treat `ctx.client` as a hint; tools still check access themselves.
+   */
+  context?: (ctx: RequestContext) => string | undefined | Promise<string | undefined>;
   /** AI SDK tools: from Loom's `tool()`, `ai`'s `tool()`, a provider, or an MCP client. */
-  tools?: ToolSet;
+  tools?: TOOLS;
+  /**
+   * Tools the model loads on demand, by toolset name. Their tools stay out of each call until the
+   * model asks for them with the built-in `loadTools` tool, once per thread.
+   */
+  toolsets?: Record<string, Toolset>;
   /** Bundles of tools for external systems, e.g. supabaseTools() from "useloom/supabase". */
   connectors?: Connector[];
   store?: Store;
@@ -130,19 +162,22 @@ interface AgentOptions {
 }
 
 /** `auth` is required once a user type is registered (see {@link Register}). */
-export type AgentConfig = AgentOptions &
+export type AgentConfig<TOOLS extends ToolSet = ToolSet> = AgentOptions<TOOLS> &
   (Register extends { user: AgentUser } ? { auth: AuthHook } : { auth?: AuthHook });
 
-export interface Agent {
+export interface Agent<TOOLS extends ToolSet = ToolSet> {
   readonly config: AgentConfig;
   /**
    * Web-standard handler. POST `{ id, message }` to chat (with a store, the server keeps the
    * history), or `{ id, messages }` without one. GET `?threadId=` loads a stored thread.
    */
   fetch(request: Request): Promise<Response>;
+  /** Types only: the tools defined in `agent.ts`, for the registry's generated types. */
+  readonly "~tools"?: TOOLS;
 }
 
-export function defineAgent(config: AgentConfig): Agent {
+export function defineAgent<const TOOLS extends ToolSet = {}>(input: AgentConfig<TOOLS>): Agent<TOOLS> {
+  const config = input as AgentConfig;
   if (typeof (config.model as unknown) === "string") {
     throw new TypeError(
       `Loom: "model" must be a model instance, e.g. anthropic("${String(config.model)}"). ` +
@@ -224,6 +259,7 @@ export function defineAgent(config: AgentConfig): Agent {
         id?: unknown;
         message?: unknown;
         messages?: unknown;
+        context?: unknown;
       } | null;
       if (!body || typeof body.id !== "string") {
         return error(400, "Expected a JSON body of { id, message } or { id, messages }");
@@ -273,7 +309,11 @@ export function defineAgent(config: AgentConfig): Agent {
       return createAgentUIStreamResponse({
         agent: runner,
         uiMessages,
-        options: { context, denied: await deniedTools(config, context) },
+        options: {
+          context,
+          client: clientContext(body.context),
+          denied: await deniedTools(config, allTools, context),
+        },
         abortSignal: request.signal,
         convertDataPart,
         originalMessages: uiMessages,
@@ -300,12 +340,22 @@ export function defineAgent(config: AgentConfig): Agent {
 export interface AgentFolder {
   name: string;
   instructions?: string;
-  tools?: Record<string, unknown>;
+  /** Every module under `tools/`, with its path relative to `tools/` (e.g. `billing/refund.ts`). */
+  tools?: ToolFile[];
+}
+
+export interface ToolFile {
+  path: string;
+  module: Record<string, unknown>;
 }
 
 /**
  * Merges an agent folder's `instructions.md` and `tools/` into the agent from its `agent.ts`.
  * Called by the registry that `loom gen` writes; you rarely call it yourself.
+ *
+ * Tool names: a default export is named after its file (`lookup-order.ts` → `lookupOrder`; an
+ * `index` file after its folder), and each named export that is a tool by its export name.
+ * Folders only organize; they never change a name, so moving a file can't rename a tool.
  */
 export function fromFolder(agent: Agent, folder: AgentFolder): Agent {
   const where = `agents/${folder.name}`;
@@ -321,20 +371,57 @@ export function fromFolder(agent: Agent, folder: AgentFolder): Agent {
   }
 
   const tools: ToolSet = {};
-  for (const [name, value] of Object.entries(folder.tools ?? {})) {
-    if (!isTool(value)) {
-      throw new TypeError(`Loom: ${where}/tools/${name} must default-export tool({ ... })`);
+  const from = new Map<string, string>();
+  const add = (name: string, value: unknown, file: string) => {
+    const clash = from.get(name);
+    if (clash) {
+      throw new Error(`Loom: ${where}/tools/${file} and tools/${clash} both define the tool "${name}".`);
     }
     if (config.tools && Object.hasOwn(config.tools, name)) {
-      throw new Error(`Loom: ${where} defines the tool "${name}" in both agent.ts and tools/.`);
+      throw new Error(`Loom: ${where} defines the tool "${name}" in both agent.ts and tools/${file}.`);
     }
-    tools[name] = value;
+    from.set(name, file);
+    tools[name] = value as ToolSet[string];
+  };
+
+  for (const { path: file, module } of folder.tools ?? []) {
+    let found = 0;
+    for (const [key, value] of Object.entries(module)) {
+      if (key === "default") {
+        if (!isTool(value)) {
+          throw new TypeError(`Loom: ${where}/tools/${file} must default-export tool({ ... })`);
+        }
+        add(toolNameFromPath(file), value, file);
+        found++;
+      } else if (isTool(value)) {
+        add(key, value, file);
+        found++;
+      }
+    }
+    if (found === 0) {
+      throw new TypeError(
+        `Loom: ${where}/tools/${file} exports no tools. Export tool({ ... }) as default or by name, or start the file name with "_".`,
+      );
+    }
   }
+
+  // A toolset without a tool list takes the tools under tools/<toolset name>/.
+  const toolsets =
+    config.toolsets &&
+    Object.fromEntries(
+      Object.entries(config.toolsets).map(([name, set]) => [
+        name,
+        set.tools
+          ? set
+          : { ...set, tools: [...from].filter(([, file]) => file.startsWith(`${name}/`)).map(([tool]) => tool) },
+      ]),
+    );
 
   return defineAgent({
     ...config,
     instructions: config.instructions ?? folder.instructions,
     tools: { ...tools, ...config.tools },
+    ...(toolsets && { toolsets }),
   });
 }
 
@@ -396,25 +483,31 @@ function collectTools(config: AgentConfig): ToolSet {
   return tools;
 }
 
-/** What each request hands the agent: the tool context, and the tools this caller may not use. */
-type CallOptions = { context: ToolContext; denied: string[] };
+/** What each request hands the agent: the tool context, the browser's hints, and the tools this caller may not use. */
+type CallOptions = { context: ToolContext; client: ClientContext; denied: string[] };
 
 /**
  * The AI SDK agent behind a Loom agent. Built once; the caller reaches it per request as call
  * `options`, which `prepareCall` hands to every tool as its context, leaving out denied tools.
  */
-function createRunner(config: AgentConfig, tools: ToolSet): ToolLoopAgent<CallOptions, ToolSet> | Error {
+function createRunner(config: AgentConfig, agentTools: ToolSet): ToolLoopAgent<CallOptions, ToolSet> | Error {
   let rules: Record<string, Approval>;
+  let toolsets: Map<string, string[]>;
   try {
-    rules = approvalRules(config, tools);
-    checkNames("access", config.access, tools);
+    rules = approvalRules(config, agentTools);
+    checkNames("access", config.access, agentTools);
+    toolsets = resolveToolsets(config, agentTools);
   } catch (e) {
     return e as Error;
   }
   const secret = Object.keys(rules).length > 0 ? approvalSecret(config) : undefined;
   if (secret instanceof Error) return secret;
 
+  // Tools in a toolset stay out of each step until the model loads the toolset.
+  const hidden = new Set([...toolsets.values()].flat());
+  const tools: ToolSet = toolsets.size ? { ...agentTools, [LOAD_TOOLS]: loadToolsTool(config, toolsets) } : agentTools;
   const names = Object.keys(tools);
+
   return new ToolLoopAgent<CallOptions, ToolSet>({
     model: config.model,
     instructions: config.instructions,
@@ -424,22 +517,99 @@ function createRunner(config: AgentConfig, tools: ToolSet): ToolLoopAgent<CallOp
       toolApproval: toolApproval(rules),
       experimental_toolApprovalSecret: secret,
     }),
-    prepareCall: ({ options, ...call }) => ({
-      ...call,
+    prepareCall: async ({ options, ...call }) => {
       // Denied tools are left out of the call, not just hidden: the AI SDK refuses calls to them.
-      tools: options.denied.length
+      const allowed = options.denied.length
         ? Object.fromEntries(Object.entries(tools).filter(([name]) => !options.denied.includes(name)))
-        : tools,
-      toolsContext: Object.fromEntries(names.map((name) => [name, options.context])),
-    }),
+        : tools;
+      const extra = await config.context?.({ ...options.context, client: options.client });
+      return {
+        ...call,
+        tools: allowed,
+        ...(extra && { instructions: config.instructions ? `${config.instructions}\n\n${extra}` : extra }),
+        toolsContext: Object.fromEntries(
+          names.map((name) => [name, name === LOAD_TOOLS ? { ...options.context, denied: options.denied } : options.context]),
+        ),
+        ...(hidden.size > 0 && {
+          prepareStep: ({ messages }: { messages: ModelMessage[] }) => {
+            const loaded = loadedTools(messages, toolsets);
+            return { activeTools: Object.keys(allowed).filter((name) => !hidden.has(name) || loaded.has(name)) };
+          },
+        }),
+      };
+    },
   });
 }
 
-/** The tools this caller may not use, from the agent's `access` rules. */
-async function deniedTools(config: AgentConfig, context: ToolContext): Promise<string[]> {
-  const rules = Object.entries(config.access ?? {});
-  const allowed = await Promise.all(rules.map(([, rule]) => rule(context.user, context)));
-  return rules.filter((_, i) => !allowed[i]).map(([name]) => name);
+/** Each toolset's tool names, checked against the agent's tools. */
+function resolveToolsets(config: AgentConfig, tools: ToolSet): Map<string, string[]> {
+  const sets = new Map<string, string[]>();
+  if (config.toolsets && Object.hasOwn(tools, LOAD_TOOLS)) {
+    throw new Error(`Loom: "${LOAD_TOOLS}" is Loom's tool for loading toolsets. Rename your tool.`);
+  }
+  for (const [name, set] of Object.entries(config.toolsets ?? {})) {
+    const members = set.tools ?? [];
+    if (members.length === 0) {
+      throw new Error(`Loom: the toolset "${name}" has no tools. List them, or put them in tools/${name}/.`);
+    }
+    checkNames(`the toolset "${name}"`, Object.fromEntries(members.map((m) => [m, true])), tools);
+    sets.set(name, members);
+  }
+  return sets;
+}
+
+/** The built-in tool that loads a toolset. Its input is one of the agent's toolset names. */
+function loadToolsTool(config: AgentConfig, toolsets: Map<string, string[]>) {
+  const list = Object.entries(config.toolsets ?? {})
+    .map(([name, set]) => `- ${name}: ${set.description}`)
+    .join("\n");
+  return aiTool({
+    description: `Load a set of tools before you use them. Load one when the request needs it; it stays loaded for this conversation.\n\n${list}`,
+    inputSchema: jsonSchema<{ toolset: string }>({
+      type: "object",
+      properties: { toolset: { type: "string", enum: [...toolsets.keys()] } },
+      required: ["toolset"],
+      additionalProperties: false,
+    }),
+    execute: async ({ toolset }, { context }) => {
+      const denied = (context as { denied?: string[] } | undefined)?.denied ?? [];
+      const tools = (toolsets.get(toolset) ?? []).filter((name) => !denied.includes(name));
+      return { toolset, tools };
+    },
+  });
+}
+
+/** Tools from the toolsets the model has loaded so far in this thread. */
+function loadedTools(messages: ModelMessage[], toolsets: Map<string, string[]>) {
+  const loaded = new Set<string>();
+  for (const message of messages) {
+    if (message.role !== "assistant" || typeof message.content === "string") continue;
+    for (const part of message.content) {
+      if (part.type !== "tool-call" || part.toolName !== LOAD_TOOLS) continue;
+      const name = (part.input as { toolset?: unknown } | undefined)?.toolset;
+      for (const tool of toolsets.get(String(name)) ?? []) loaded.add(tool);
+    }
+  }
+  return loaded;
+}
+
+/** The tools this caller may not use: each tool's own `access`, overridden by the agent's. */
+async function deniedTools(config: AgentConfig, tools: ToolSet, context: ToolContext): Promise<string[]> {
+  const rules: Record<string, Access> = {};
+  for (const [name, t] of Object.entries(tools)) {
+    const access = toolPolicy(t)?.access;
+    if (access) rules[name] = access;
+  }
+  Object.assign(rules, config.access);
+  const entries = Object.entries(rules);
+  const allowed = await Promise.all(entries.map(([, rule]) => rule(context.user, context)));
+  return entries.filter((_, i) => !allowed[i]).map(([name]) => name);
+}
+
+/** The browser's hints: a plain JSON object of at most 8 KB, or nothing. */
+function clientContext(value: unknown): ClientContext {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return JSON.stringify(value).length <= 8192 ? (value as ClientContext) : {};
 }
 
 function checkNames(setting: string, names: Record<string, unknown> | undefined, tools: ToolSet) {
@@ -452,11 +622,18 @@ function checkNames(setting: string, names: Record<string, unknown> | undefined,
   }
 }
 
-/** The effective approval rule per tool: the agent's `approval` setting wins over a connector's default. */
+/**
+ * The effective approval rule per tool: a connector's default, then the tool's own `approval`,
+ * then the agent's `approval` setting, which wins.
+ */
 function approvalRules(config: AgentConfig, tools: ToolSet) {
   checkNames("approval", config.approval, tools);
   const rules: Record<string, Approval> = {};
   for (const c of config.connectors ?? []) Object.assign(rules, c.approval);
+  for (const [name, t] of Object.entries(tools)) {
+    const approval = toolPolicy(t)?.approval;
+    if (approval !== undefined) rules[name] = approval;
+  }
   Object.assign(rules, config.approval);
   for (const [name, rule] of Object.entries(rules)) if (!rule) delete rules[name];
   return rules;

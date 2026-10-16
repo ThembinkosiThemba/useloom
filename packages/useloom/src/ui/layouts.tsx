@@ -34,7 +34,11 @@ interface OpenProps {
    * e.g. an `<AgentTrigger>` in your navigation.
    */
   launcher?: boolean;
-  /** Icon on the launcher. Defaults to Loom's agent icon. */
+  /**
+   * The agent's icon: any element, e.g. `<Bot size={22} />` from lucide-react or a Material Symbol.
+   * Shown on the launcher, and on every `<AgentTrigger>` for this panel or widget that has no icon
+   * of its own. Defaults to Loom's terminal mark.
+   */
   icon?: ReactNode;
 }
 
@@ -68,6 +72,7 @@ export function AgentPanel({
   ...chat
 }: AgentPanelProps) {
   const [isOpen, setOpen] = useOpenState(id ?? chat.agent, open, defaultOpen, onOpenChange);
+  useSharedIcon(id ?? chat.agent, icon);
   const input = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -146,6 +151,7 @@ export function AgentWidget({
   ...chat
 }: AgentWidgetProps) {
   const [isOpen, setOpen] = useOpenState(id ?? chat.agent, open, defaultOpen, onOpenChange);
+  useSharedIcon(id ?? chat.agent, icon);
   const input = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const dialogId = useId();
@@ -197,7 +203,7 @@ export function AgentInline({ className, ...props }: AgentChatProps) {
 export interface AgentTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
   /** The panel or widget it opens: its `id`, which defaults to its agent's name. */
   agent: string;
-  /** Icon before the label. Defaults to Loom's agent icon; `false` for none. */
+  /** Icon before the label. Defaults to the panel's or widget's `icon`, then Loom's; `false` for none. */
   icon?: ReactNode | false;
   theme?: AgentTheme;
 }
@@ -210,6 +216,11 @@ export interface AgentTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButtonE
  */
 export function AgentTrigger({ agent, icon, theme = "system", className, children, ...button }: AgentTriggerProps) {
   const { open, toggle } = useAgentOpener(agent);
+  const shared = useSyncExternalStore(
+    subscribe,
+    () => icons.get(agent),
+    () => undefined,
+  );
   return (
     <>
       <LoomStyles />
@@ -223,7 +234,7 @@ export function AgentTrigger({ agent, icon, theme = "system", className, childre
         aria-expanded={open}
         onClick={toggle}
       >
-        {icon === false ? null : (icon ?? <AgentIcon size={16} />)}
+        {icon === false ? null : (icon ?? shared ?? <AgentIcon size={16} />)}
         {children}
       </button>
     </>
@@ -242,6 +253,22 @@ function setShared(id: string, open: boolean | undefined) {
   if (open === undefined) openStates.delete(id);
   else openStates.set(id, open);
   for (const listener of listeners) listener();
+}
+
+// Each panel's or widget's icon, by id, so its triggers show the same one.
+const icons = new Map<string, ReactNode>();
+
+function useSharedIcon(id: string, icon: ReactNode | undefined) {
+  useEffect(() => {
+    if (icon === undefined) return;
+    icons.set(id, icon);
+    for (const listener of listeners) listener();
+    return () => {
+      if (icons.get(id) !== icon) return;
+      icons.delete(id);
+      for (const listener of listeners) listener();
+    };
+  }, [id, icon]);
 }
 
 /**

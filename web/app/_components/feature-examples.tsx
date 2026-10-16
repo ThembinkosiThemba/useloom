@@ -23,7 +23,7 @@ const EXAMPLES: Example[] = [
     icon: "lock_person",
     label: "Your users",
     title: "Agents that know who's asking",
-    body: "Hand Loom your app's session once. Every tool gets the signed-in user, typed, and access rules decide which tools each caller gets. A tool a caller can't use is never shown to the model.",
+    body: "Hand Loom your app's session once. Every tool gets the signed-in user, typed, access rules decide which tools each caller gets, and context tells the model who it's helping and where they are.",
     file: "agents/support/agent.ts",
     code: `export default defineAgent({
   model,
@@ -31,8 +31,10 @@ const EXAMPLES: Example[] = [
     const session = await getSession(request);
     return session ? { id: session.userId, role: session.role } : null;
   },
+  // what the model knows about this request; client is the page the user is on
+  context: ({ user, client }) => \`The user is a \${user.role}, on \${client.page}.\`,
   access: {
-    refund: (user) => user.role === "admin",
+    exportCustomers: (user) => user.role === "admin",
   },
 });`,
     docs: "/docs/auth",
@@ -42,17 +44,51 @@ const EXAMPLES: Example[] = [
     icon: "verified_user",
     label: "Approvals",
     title: "Nothing risky runs without a yes",
-    body: "Mark a tool for approval and the agent stops to ask before it runs. Approve and Deny come built into the UI, and the server signs every answer, so an approval can't be forged from the browser.",
-    file: "agents/support/agent.ts",
-    code: `defineAgent({
-  model,
-  approval: {
-    refund: true,
-    transfer: (input) => input.amount > 100, // ask only for large transfers
-  },
+    body: "Put the rule on the tool, typed by its input, and the agent stops to ask before it runs. Approve and Deny come built into the UI, and the server signs every answer, so an approval can't be forged from the browser.",
+    file: "agents/support/tools/billing/refunds.ts",
+    code: `export const refundOrder = tool({
+  description: "Refund an order",
+  inputSchema: z.object({ orderId: z.string(), amount: z.number() }),
+  approval: (input) => input.amount > 100, // ask only for large refunds
+  execute: async ({ orderId, amount }, { context }) =>
+    payments.refund(orderId, amount, { by: context.user.id }),
 });`,
     preview: <ApprovalPreview />,
     docs: "/docs/agents#approvals",
+  },
+  {
+    id: "toolsets",
+    icon: "account_tree",
+    label: "Toolsets",
+    title: "A hundred tools, a few at a time",
+    body: "Group tools in folders and files as your product grows. A toolset keeps a folder's tools out of each call until the model loads it, so large agents stay fast, cheap and accurate.",
+    file: "agents/support/agent.ts",
+    code: `// tools/billing/refunds.ts, tools/billing/invoices.ts, tools/shipping/...
+defineAgent({
+  model,
+  toolsets: {
+    billing: { description: "Refunds, invoices and payment methods" },
+    shipping: { description: "Carriers, labels and delivery changes" },
+  },
+});
+// The model loads "billing" when a request needs it, once per thread.`,
+    docs: "/docs/agents#toolsets",
+  },
+  {
+    id: "typed",
+    icon: "code",
+    label: "Typed client",
+    title: "Typed from the tool to the screen",
+    body: "Loom generates types from your agents folder. Agent names are checked, and every tool call in the browser is typed by its tool's input and output.",
+    file: "app/support/chat.tsx",
+    code: `const { messages } = useAgent("support"); // "suport" is a type error
+
+for (const part of message.parts) {
+  if (part.type === "tool-trackOrder" && part.state === "output-available") {
+    part.output.eta; // typed from trackOrder's execute
+  }
+}`,
+    docs: "/docs/agents#the-registry",
   },
   {
     id: "threads",

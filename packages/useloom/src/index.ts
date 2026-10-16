@@ -8,11 +8,16 @@ export type {
   AgentUser,
   AuthHook,
   Caller,
+  ClientContext,
   LoomMessageMetadata,
   LoomUIMessage,
   LoomUser,
   Register,
+  RequestContext,
+  ToolFile,
+  Toolset,
 } from "./agent";
+export type { AgentName, AgentTools, AgentUIMessage, LoomAgents, ModuleTools } from "./registry";
 export { connector } from "./connector";
 export type {
   AttachmentsConfig,
@@ -24,6 +29,6 @@ export type {
 } from "./composer";
 export type { Connector } from "./connector";
 export { tool } from "./tool";
-export type { Approval, ToolContext } from "./tool";
+export type { Approval, ToolContext, ToolPolicy } from "./tool";
 export { memoryStore, threadTitle } from "./store";
 export type { ListThreadsOptions, Store, ThreadSummary } from "./store";

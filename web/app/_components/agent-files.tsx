@@ -33,25 +33,51 @@ export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
   auth: (request) => getUser(request), // your app's session, typed in every tool
   store: sqliteStore(),                // conversations survive restarts
-  approval: { refund: true },          // the user approves each refund first
+  context: ({ user }) => \`The customer is on the \${user.plan} plan.\`,
+  toolsets: {
+    billing: { description: "Refunds and invoices" }, // tools/billing/, loaded when needed
+  },
 });`,
   },
   { folder: "tools", depth: 1 },
   {
     depth: 2,
-    name: "refund.ts",
-    note: "One file per tool. The file name is the tool name.",
+    name: "orders.ts",
+    note: "Related tools in one file. Each export is a tool.",
     lang: "ts",
     code: `import { tool } from "useloom";
 import { z } from "zod";
 
-export default tool({
-  description: "Issue a refund for a late order",
-  inputSchema: z.object({ orderId: z.string(), reason: z.string() }),
-  execute: async ({ orderId, reason }, { context }) => {
-    // context.user is whoever is signed in to your app
-    return payments.refund(orderId, { reason, by: context.user.id });
+export const trackOrder = tool({
+  description: "Where an order is",
+  inputSchema: z.object({ orderId: z.string() }),
+  // context.user is whoever is signed in to your app
+  execute: async ({ orderId }, { context }) => orders.track(orderId, context.user),
+});
+
+export const cancelOrder = tool({
+  description: "Cancel an order that hasn't shipped",
+  inputSchema: z.object({ orderId: z.string() }),
+  approval: true, // the user approves every cancellation
+  execute: async ({ orderId }, { context }) => orders.cancel(orderId, context.user),
+});`,
   },
+  { folder: "billing", depth: 2 },
+  {
+    depth: 3,
+    name: "refunds.ts",
+    note: "Folders organize. This one is a toolset, loaded on demand.",
+    lang: "ts",
+    code: `import { tool } from "useloom";
+import { z } from "zod";
+
+export const refundOrder = tool({
+  description: "Refund a late order",
+  inputSchema: z.object({ orderId: z.string(), amount: z.number() }),
+  approval: (input) => input.amount > 100, // typed from the schema
+  access: (user) => user.role !== "viewer", // viewers never see this tool
+  execute: async ({ orderId, amount }, { context }) =>
+    payments.refund(orderId, amount, { by: context.user.id }),
 });`,
   },
   { folder: "app", depth: 0 },

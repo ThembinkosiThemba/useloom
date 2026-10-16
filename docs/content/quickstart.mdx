@@ -68,7 +68,7 @@ export default defineAgent({
 
 ### Add a tool
 
-Each file in `tools/` is one tool. The file name is the tool name.
+Tools go in `tools/`. A default export is named after its file (`lookup-order.ts` is `lookupOrder`); a file can also export several tools by name. See [tools/](/agents#tools).
 
 ```ts agents/support/tools/lookup-order.ts
 import { tool } from "useloom";

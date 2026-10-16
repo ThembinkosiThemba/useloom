@@ -6,8 +6,6 @@ import { orders } from "./orders";
 export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
   store: sqliteStore(),
-  // The user approves each refund before it runs.
-  approval: { refund: true },
 
   // "@" suggests orders; the model gets each mentioned order's details.
   mentions: {

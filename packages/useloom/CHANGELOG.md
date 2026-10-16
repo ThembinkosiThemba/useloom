@@ -1,5 +1,21 @@
 # useloom
 
+## 0.6.2
+
+### Patch Changes
+
+- Agent structure for products that grow:
+  
+  - **Grouped tools.** `tools/` can have folders, and a file can export several tools: each named export that is a tool is named by its export (like `GET` and `POST` in a Next.js route). A default export is still named after its file, and an `index.ts` after its folder. Folders never change a name. A tools file that exports no tools, or two files defining the same name, fail at startup with both paths.
+  - **Rules on the tool.** `tool({ ..., approval, access })`: approval typed by the tool's input, access by your user type. The agent's `approval` and `access` maps override them by name.
+  - **Toolsets.** `toolsets: { billing: { description } }` keeps a group of tools out of each call until the model loads it with the built-in `loadTools` tool; without `tools`, a toolset takes the tools under `tools/<name>/`. Loaded toolsets stay loaded for the thread. The layouts hide `loadTools` calls.
+  - **Shared tools.** Re-export tools from `agents/_shared/` (or anywhere) in an agent's `tools/`.
+  - **Per-request context.** `context: (ctx) => string` adds what the model should know about this request to the instructions. `ctx.client` is what the browser sent with `useAgent`'s or a layout's new `context` prop (JSON, up to 8 KB, a hint only).
+  - **Typed client.** The registry now declares each agent's tools, so `useAgent("name")` checks the name and types tool calls by input and output. `AgentChat`'s `agent` prop is checked too.
+  - **Agent icon.** The default mark is now a terminal prompt instead of a spark. A panel's or widget's `icon` (any element: Lucide, Material Symbols, your own) is also used by its `AgentTrigger`s that have no icon of their own, sized to the trigger.
+  
+  `fromFolder` now takes tool modules (`tools: [{ path, module }]`); the registry `loom gen` writes uses the new form, so regenerate it (`withLoom` does this on start).
+
 ## 0.6.1
 
 ### Patch Changes

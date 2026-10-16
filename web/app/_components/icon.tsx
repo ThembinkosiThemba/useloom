@@ -8,6 +8,7 @@ const ICONS = [
   "check",
   "check_circle",
   "chevron_right",
+  "code",
   "content_copy",
   "dark_mode",
   "database",

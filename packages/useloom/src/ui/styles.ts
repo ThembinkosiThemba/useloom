@@ -228,7 +228,8 @@ export const CSS = `
 .loom-trigger:hover { background: var(--_surface); }
 .loom-trigger[aria-expanded="true"] { background: var(--_surface); border-color: color-mix(in srgb, var(--_fg) 25%, transparent); }
 .loom-trigger[data-icon-only] { width: 34px; padding: 0; }
-.loom-trigger svg { flex: none; }
+/* Icons size to the button, so a panel's larger launcher icon fits when a trigger reuses it. */
+.loom-trigger > svg, .loom-trigger > img { flex: none; width: 16px; height: 16px; }
 
 .loom-popover {
   position: fixed; bottom: 84px; z-index: 2147483000; display: flex; flex-direction: column;

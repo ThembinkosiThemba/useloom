@@ -110,5 +110,6 @@ export default defineAgent({
 ```
 
 - Rules cover tools from `tools/`, `agent.ts`, and connectors. A name the agent does not have fails the first request.
+- A tool can carry its own rule, `tool({ ..., access: (user) => user.role === "admin" })`, which travels with it to every agent that uses it. The agent's `access` overrides it by name. See [Rules on the tool](/agents#rules-on-the-tool).
 - Tools without a rule are open to every caller.
 - Checks that depend on the input, such as refunds above a limit, belong in the tool itself, or in [`approval`](/agents#approvals) when the user should confirm them.

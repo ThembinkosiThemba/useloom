@@ -214,10 +214,25 @@ describe("AgentTrigger", () => {
     expect(container.querySelector("aside")!.dataset.open).toBe("true");
   });
 
-  it("uses the agent icon on the launcher, not a chat bubble", () => {
+  it("uses Loom's terminal mark on the launcher by default", () => {
     serve();
     render(<AgentWidget agent="support" />);
     const svg = screen.getByRole("button", { name: "Open assistant" }).querySelector("svg")!;
-    expect(svg.getAttribute("fill")).toBe("currentColor");
+    expect(svg.querySelector("rect")).not.toBeNull();
+  });
+
+  it("shows the panel's icon on its triggers, unless a trigger has its own", async () => {
+    serve();
+    render(
+      <>
+        <AgentTrigger agent="support">Ask</AgentTrigger>
+        <AgentTrigger agent="support" icon={<i data-testid="own" />}>
+          Help
+        </AgentTrigger>
+        <AgentPanel agent="support" launcher={false} icon={<i data-testid="brand" />} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ask" }).querySelector('[data-testid="brand"]')).not.toBeNull());
+    expect(screen.getByRole("button", { name: "Help" }).querySelector('[data-testid="own"]')).not.toBeNull();
   });
 });

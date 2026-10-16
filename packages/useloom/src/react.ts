@@ -8,12 +8,14 @@ import {
   lastAssistantMessageIsCompleteWithApprovalResponses,
 } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { LoomMessageMetadata, LoomUIMessage } from "./agent";
+import type { ClientContext, LoomMessageMetadata, LoomUIMessage } from "./agent";
 import type { ComposerConfig, Mention } from "./composer";
+import type { AgentName, AgentUIMessage } from "./registry";
 import { threadTitle, type ThreadSummary } from "./store";
 
 export type { ComposerConfig, Mention } from "./composer";
 export type { ThreadSummary } from "./store";
+export type { AgentName, AgentUIMessage } from "./registry";
 
 /** A message to send: text, plus optional files, @mentions and a / command. */
 export interface AgentMessageInput {
@@ -52,7 +54,20 @@ export interface UseAgentOptions {
   listThreads?: boolean;
   /** Load what the agent offers the chat box (commands, mentions, voice, attachments) into `composer`. Default false. */
   composer?: boolean;
+  /**
+   * Where the user is, sent with every message, e.g. `{ page: "/orders/42" }`. The agent's
+   * `context` hook reads it as `ctx.client`, a hint it should not trust for access. JSON, up to 8 KB.
+   */
+  context?: ClientContext;
 }
+
+/** What `useAgent` returns, with messages typed for the named agent. */
+export type UseAgent<Name extends string = string> = Omit<ReturnType<typeof useAgentChat>, "messages" | "setMessages"> & {
+  messages: AgentUIMessage<Name>[];
+  setMessages: (
+    messages: AgentUIMessage<Name>[] | ((messages: AgentUIMessage<Name>[]) => AgentUIMessage<Name>[]),
+  ) => void;
+};
 
 /**
  * Chat with a Loom agent. Returns the AI SDK's `useChat` helpers, plus:
@@ -63,8 +78,14 @@ export interface UseAgentOptions {
  * - `usage`: token totals for the thread. Each assistant message's `metadata` has its own.
  * - `send({ text, files, mentions, command })`, `searchMentions(query)` and `transcribe(audio)`, plus
  *   `composer` (with `composer: true`) for the agent's commands, mentions, voice and attachments
+ *
+ * With the registry `loom gen` writes, the name is checked and tool calls are typed per agent.
  */
-export function useAgent(name: string, options: UseAgentOptions = {}) {
+export function useAgent<const Name extends AgentName>(name: Name, options: UseAgentOptions = {}): UseAgent<Name> {
+  return useAgentChat(name, options) as unknown as UseAgent<Name>;
+}
+
+function useAgentChat(name: string, options: UseAgentOptions) {
   const api = options.api ?? `/api/agents/${encodeURIComponent(name)}`;
   const persist = options.persist !== false && options.threadId === undefined;
   const storageKey = `loom:thread:${name}`;
@@ -87,15 +108,21 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
   // When the agent stores threads, the server owns the history: send only the newest message.
   // Until the first history load answers, send everything; the server then uses only the last one.
   const stored = useRef(false);
+  // Read when each request is sent, so the latest context goes with it.
+  const context = useRef(options.context);
+  context.current = options.context;
   const transport = useMemo(
     () =>
       new DefaultChatTransport<LoomUIMessage>({
         api,
-        prepareSendMessagesRequest: ({ id, messages, body, trigger, messageId }) => ({
-          body: stored.current
-            ? { ...body, id, message: messages.at(-1), trigger, messageId }
-            : { ...body, id, messages, trigger, messageId },
-        }),
+        prepareSendMessagesRequest: ({ id, messages, body, trigger, messageId }) => {
+          const extra = context.current ? { context: context.current } : {};
+          return {
+            body: stored.current
+              ? { ...body, ...extra, id, message: messages.at(-1), trigger, messageId }
+              : { ...body, ...extra, id, messages, trigger, messageId },
+          };
+        },
       }),
     [api],
   );

@@ -17,7 +17,7 @@ Built with [Loom](https://loom.mkhonta.com), the full-stack framework for AI age
 agents/assistant/
   instructions.md      what the agent does
   agent.ts             model, store, auth, connectors
-  tools/               one tool per file; the file name is the tool name
+  tools/               tools: a default export is named after its file; named exports by name
 app/api/agents/[name]/route.ts   serves every agent
 app/page.tsx                     the chat UI (useAgent)
 ```

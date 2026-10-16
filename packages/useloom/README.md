@@ -30,14 +30,21 @@ export default defineAgent({
 ```
 
 ```ts
-// agents/support/tools/lookup-order.ts — the file name becomes the tool name
+// agents/support/tools/orders.ts: each exported tool is named by its export
 import { tool } from "useloom";
 import { z } from "zod";
 
-export default tool({
+export const lookupOrder = tool({
   description: "Look up an order by its id",
   inputSchema: z.object({ id: z.string() }),
   execute: async ({ id }, { context }) => db.orders.find(id), // context has the user, thread, and request
+});
+
+export const refundOrder = tool({
+  description: "Refund an order",
+  inputSchema: z.object({ id: z.string(), amount: z.number() }),
+  approval: (input) => input.amount > 100, // the user approves large refunds
+  execute: async ({ id, amount }, { context }) => payments.refund(id, amount, context.user),
 });
 ```
 

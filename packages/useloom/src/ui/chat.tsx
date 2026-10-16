@@ -4,6 +4,8 @@ import { getToolName, isToolUIPart, type DynamicToolUIPart, type ToolUIPart } fr
 import { Streamdown } from "streamdown";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { LoomUIMessage } from "../agent";
+import { LOAD_TOOLS } from "../names";
+import type { AgentName } from "../registry";
 import { useAgent, type UseAgentOptions } from "../react";
 import { Composer } from "./composer";
 import { STREAMDOWN_CSS } from "./streamdown-css";
@@ -92,7 +94,7 @@ export const defaultLabels: AgentLabels = {
 
 export interface AgentChatProps extends Omit<UseAgentOptions, "listThreads" | "composer"> {
   /** The agent's name, as in `agents/<name>`. */
-  agent: string;
+  agent: AgentName;
   /** Header text. Defaults to `labels.title`. */
   title?: ReactNode;
   /** Prompts shown on an empty chat; clicking one sends it. */
@@ -351,6 +353,8 @@ function Messages({
               );
             }
             if (isToolUIPart(part)) {
+              // Loading a toolset is the agent's housekeeping, not something to show.
+              if (getToolName(part) === LOAD_TOOLS) return null;
               return <div key={part.toolCallId}>{renderTool?.(part, actions) ?? <ToolCard part={part} labels={labels} actions={actions} />}</div>;
             }
             return null;
@@ -467,11 +471,15 @@ function Icon({ children, size = 16 }: { children: ReactNode; size?: number }) {
   );
 }
 
-/** Loom's agent mark: a spark, not a chat bubble. Use it on your own openers too. */
+/**
+ * Loom's default agent mark: a terminal prompt. Replace it with any icon through the `icon` prop
+ * on a panel, widget or trigger (Lucide, Material Symbols, your own SVG).
+ */
 export const AgentIcon = ({ size = 22 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M10.5 3.2c.4 3.9 2.3 5.8 6.2 6.2.6.1.6.9 0 1-3.9.4-5.8 2.3-6.2 6.2-.1.6-.9.6-1 0-.4-3.9-2.3-5.8-6.2-6.2-.6-.1-.6-.9 0-1 3.9-.4 5.8-2.3 6.2-6.2.1-.6.9-.6 1 0Z" />
-    <path d="M18.6 14.4c.2 1.9 1.1 2.8 3 3 .5.1.5.7 0 .8-1.9.2-2.8 1.1-3 3-.1.5-.7.5-.8 0-.2-1.9-1.1-2.8-3-3-.5-.1-.5-.7 0-.8 1.9-.2 2.8-1.1 3-3 .1-.5.7-.5.8 0Z" />
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="m7.5 9.5 3 2.5-3 2.5" />
+    <path d="M13 15h3.5" />
   </svg>
 );
 export const CloseIcon = ({ size = 16 }: { size?: number }) => (

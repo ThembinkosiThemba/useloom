@@ -9,7 +9,9 @@ agents/support/
   instructions.md      what the agent does
   agent.ts             model, connectors, store
   tools/
-    lookup-order.ts    one tool per file
+    lookup-order.ts    a tool: lookupOrder
+    billing/           folders to organize, and toolsets loaded on demand
+      refunds.ts       several tools in one file, by export name
 ```
 
 > **Status:** Loom is in early development. APIs may change before 1.0.
