@@ -7,9 +7,30 @@ export default defineConfig({
   title: "Loom",
   description:
     "The full-stack framework for AI agents. Markdown for instructions, TypeScript for tools.",
-  logo: { text: "loom", href: SITE },
+  // The wordmark is baked into the image, so no text beside it. Icons in public/ are picked up by name.
+  logo: { image: { light: "/logo.png", dark: "/logo-dark.png", alt: "Loom" }, text: "", href: SITE },
   content: {
     root: "content",
+  },
+  // Pages in reading order, then the files Blume generates for coding agents.
+  navigation: {
+    sidebar: [
+      "/",
+      "/quickstart",
+      "/agents",
+      "/layouts",
+      "/auth",
+      "/models",
+      "/data",
+      {
+        label: "For agents",
+        collapsed: false,
+        items: [
+          { label: "llms.txt", href: "/llms.txt", icon: "bot" },
+          { label: "llms-full.txt", href: "/llms-full.txt", icon: "file-text" },
+        ],
+      },
+    ],
   },
   // Served at <site>/docs: the Next.js app in ../web rewrites /docs/* here.
   // On Vercel the adapter publishes under /docs itself; elsewhere it is a plain static build.

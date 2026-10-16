@@ -2,9 +2,9 @@
 
 import { useState, type CSSProperties } from "react";
 import { AgentInline, AgentPanel, AgentTrigger, AgentWidget, useAgentOpener } from "useloom/ui";
+import { ASK_LABELS, ASK_SUGGESTIONS as SUGGESTIONS } from "../_components/ask-loom";
 import { Highlight } from "../_components/highlight";
-
-const SUGGESTIONS = ["How do I require approval for a tool?", "/quickstart", "What does @Layouts cover?"];
+import { Icon } from "../_components/icon";
 
 const LAYOUTS = {
   inline: {
@@ -99,7 +99,7 @@ export function Showcase() {
           built in, configured on your agent. Everything here is live: it&apos;s the Ask Loom agent, reading these docs.
         </p>
         <div className="mt-10 flex flex-wrap items-center gap-3">
-          <AgentTrigger agent="ask" className="loom-hero-trigger">
+          <AgentTrigger agent="ask" className="loom-hero-trigger" icon={<Icon name="view_sidebar" size={18} />}>
             Open the agent panel
           </AgentTrigger>
           <a
@@ -138,7 +138,7 @@ export function Showcase() {
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]">
           <div className="h-[620px]">
             {layout === "inline" ? (
-              <AgentInline agent="ask" title="Ask Loom" suggestions={SUGGESTIONS} />
+              <AgentInline agent="ask" title="Ask Loom" labels={ASK_LABELS} suggestions={SUGGESTIONS} />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border bg-subtle p-8 text-center">
                 <p className="max-w-sm text-muted">
@@ -146,7 +146,7 @@ export function Showcase() {
                     ? "The panel docks on the right and pushes this page aside."
                     : "The widget's launcher is in the bottom-right corner, with Loom's agent icon."}
                 </p>
-                {layout === "panel" ? <AgentTrigger agent="ask">Open the panel</AgentTrigger> : <AgentTrigger agent="ask-widget">Open the widget</AgentTrigger>}
+                {layout === "panel" ? <AgentTrigger agent="ask" icon={<Icon name="view_sidebar" size={16} />}>Open the panel</AgentTrigger> : <AgentTrigger agent="ask-widget" icon={<Icon name="widgets" size={16} />}>Open the widget</AgentTrigger>}
               </div>
             )}
           </div>
@@ -228,8 +228,8 @@ const { open, toggle } = useAgentOpener("support");`}
       </section>
 
       {/* The page's agent: a panel opened from the header, and a widget for the Widget tab. */}
-      <AgentPanel agent="ask" title="Ask Loom" launcher={false} mode="push" suggestions={SUGGESTIONS} />
-      {layout === "widget" ? <AgentWidget id="ask-widget" agent="ask" title="Ask Loom" suggestions={SUGGESTIONS} /> : null}
+      <AgentPanel agent="ask" title="Ask Loom" labels={ASK_LABELS} launcher={false} mode="push" width={420} suggestions={SUGGESTIONS} />
+      {layout === "widget" ? <AgentWidget id="ask-widget" agent="ask" title="Ask Loom" labels={ASK_LABELS} suggestions={SUGGESTIONS} /> : null}
     </main>
   );
 }

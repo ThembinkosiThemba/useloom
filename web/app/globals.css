@@ -1,35 +1,35 @@
 @import "tailwindcss";
 
-/* Tokens mirror Blume's defaults so the landing page and /docs read as one site. */
+/*
+ * Tokens mirror Blume's defaults so the landing page and /docs read as one site.
+ * Each is light-dark(): the theme switcher sets data-theme on <html> (shared with the docs);
+ * without it the page follows the system.
+ */
 :root {
-  --background: oklch(100% 0 0);
-  --foreground: oklch(14.5% 0 0);
-  --muted: oklch(50% 0 0);
-  --subtle: oklch(97% 0 0);
-  --border: oklch(88% 0.006 260 / 0.72);
-  --code: oklch(99% 0 0);
-  --accent: oklch(14.5% 0 0);
-  --accent-foreground: oklch(100% 0 0);
-  --syntax-keyword: oklch(50% 0.17 300);
-  --syntax-string: oklch(50% 0.13 150);
-  --syntax-comment: oklch(62% 0 0);
-  --syntax-fn: oklch(52% 0.15 255);
+  color-scheme: light dark;
+  --background: light-dark(oklch(100% 0 0), oklch(8.5% 0 0));
+  --foreground: light-dark(oklch(14.5% 0 0), oklch(96% 0 0));
+  --muted: light-dark(oklch(50% 0 0), oklch(66% 0 0));
+  --subtle: light-dark(oklch(97% 0 0), oklch(13% 0 0));
+  --border: light-dark(oklch(88% 0.006 260 / 0.72), oklch(24% 0 0 / 0.8));
+  --code: light-dark(oklch(99% 0 0), oklch(12% 0 0));
+  --accent: light-dark(oklch(14.5% 0 0), oklch(96% 0 0));
+  --accent-foreground: light-dark(oklch(100% 0 0), oklch(8.5% 0 0));
+  --grid: light-dark(oklch(14.5% 0 0 / 0.05), oklch(96% 0 0 / 0.06));
+  --syntax-keyword: light-dark(oklch(50% 0.17 300), oklch(76% 0.13 300));
+  --syntax-string: light-dark(oklch(50% 0.13 150), oklch(78% 0.13 150));
+  --syntax-comment: light-dark(oklch(62% 0 0), oklch(56% 0 0));
+  --syntax-fn: light-dark(oklch(52% 0.15 255), oklch(76% 0.12 255));
+  --syntax-prop: light-dark(oklch(52% 0.12 40), oklch(78% 0.1 60));
+  --success: light-dark(oklch(52% 0.14 150), oklch(76% 0.15 150));
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(8.5% 0 0);
-    --foreground: oklch(96% 0 0);
-    --muted: oklch(66% 0 0);
-    --subtle: oklch(13% 0 0);
-    --border: oklch(24% 0 0 / 0.8);
-    --code: oklch(12% 0 0);
-    --accent: oklch(96% 0 0);
-    --accent-foreground: oklch(8.5% 0 0);
-    --syntax-keyword: oklch(76% 0.13 300);
-    --syntax-string: oklch(78% 0.13 150);
-    --syntax-comment: oklch(56% 0 0);
-    --syntax-fn: oklch(76% 0.12 255);
+@custom-variant dark {
+  :root[data-theme="dark"] & { @slot; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & { @slot; }
   }
 }
 
@@ -42,6 +42,7 @@
   --color-code: var(--code);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
 }
@@ -54,12 +55,32 @@ body {
 .display {
   letter-spacing: -0.05em;
   line-height: 1;
+  text-wrap: balance;
+}
+
+/* Material Symbols: sized by the Icon component, aligned with the text beside it. */
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: hidden;
+  line-height: 1;
+  user-select: none;
+}
+
+/* The faint grid behind the hero. */
+.grid-backdrop {
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 30%, transparent 100%);
 }
 
 .tok-k { color: var(--syntax-keyword); }
 .tok-s { color: var(--syntax-string); }
 .tok-c { color: var(--syntax-comment); font-style: italic; }
 .tok-f { color: var(--syntax-fn); }
+.tok-p { color: var(--syntax-prop); }
 
 /* Loom's agent UI takes the site's tokens, so it reads as part of the page in light and dark. */
 :root {
