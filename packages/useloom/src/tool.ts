@@ -1,10 +1,13 @@
 import { tool as aiTool, type Tool, type ToolExecutionOptions } from "ai";
-import type { AgentUser } from "./agent";
+import type { Caller } from "./agent";
 
 /** What a tool knows about the request it runs in. Tools receive it as `context`. */
-export type ToolContext<User = AgentUser> = {
-  /** The value returned by the agent's `auth` hook, or `null` when the agent has no `auth`. */
-  user: User | null;
+export type ToolContext<User = Caller> = {
+  /**
+   * The caller from the agent's `auth` hook, typed by your registered user (see `Register`).
+   * `null` only when no user type is registered and the agent has no `auth`.
+   */
+  user: User;
   threadId: string;
   request: Request;
 };
@@ -15,7 +18,7 @@ export type ToolContext<User = AgentUser> = {
  */
 export type Approval<Input = any> =
   | boolean
-  | ((input: Input, ctx: ToolContext<any>) => boolean | Promise<boolean>);
+  | ((input: Input, ctx: ToolContext) => boolean | Promise<boolean>);
 
 /**
  * The AI SDK's `tool()`, with `context` typed as Loom's {@link ToolContext}. It returns a plain
@@ -27,13 +30,13 @@ export type Approval<Input = any> =
  *     execute: async ({ id }, { context }) => orders.find(id, context.user),
  *   })
  */
-export function tool<Input, Output, User = AgentUser>(
-  definition: Tool<Input, Output, ToolContext<User>> & {
+export function tool<Input, Output>(
+  definition: Tool<Input, Output, ToolContext> & {
     execute: (
       input: Input,
-      options: ToolExecutionOptions<ToolContext<User>>,
+      options: ToolExecutionOptions<ToolContext>,
     ) => AsyncIterable<Output> | PromiseLike<Output> | Output;
   },
-): Tool<Input, Output, ToolContext<User>> {
+): Tool<Input, Output, ToolContext> {
   return aiTool(definition);
 }

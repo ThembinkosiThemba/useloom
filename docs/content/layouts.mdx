@@ -1,0 +1,107 @@
+---
+title: Layouts
+description: Put an agent on screen with a docked panel, a floating widget, or an inline chat. Styled, themeable, and ready for React and Next.js.
+---
+
+`useloom/ui` has three ready-made layouts. Each one is a complete chat: streaming replies, tool calls, approvals, past chats, and a message box.
+
+```bash
+npm i useloom streamdown
+```
+
+Replies are rendered with [Streamdown](https://streamdown.ai), which handles Markdown that is still streaming. It is an optional dependency: install it only if you use `useloom/ui`.
+
+## Panel
+
+A panel docked to the side of the page, like an assistant built into your product. Put it in your root layout to have it on every page:
+
+```tsx app/layout.tsx
+import { AgentPanel } from "useloom/ui";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <AgentPanel agent="support" />
+      </body>
+    </html>
+  );
+}
+```
+
+| Prop | Default | Does |
+| --- | --- | --- |
+| `side` | `"right"` | Which edge it docks to. |
+| `width` | `400` | Width in pixels. |
+| `mode` | `"overlay"` | `"push"` also makes room for the panel by padding `<body>`, on screens wider than 640px. |
+| `shortcut` | `"mod+k"` | Toggles it. `mod` is ⌘ on Mac and Ctrl elsewhere. `false` turns it off. |
+| `launcher` | `true` | A round button that opens it. Set `false` to open it your own way. |
+| `open`, `defaultOpen`, `onOpenChange` | | Control it from your own state, or set where it starts. |
+
+## Widget
+
+A floating launcher that opens a chat window, like a help widget. On small screens the window fills the screen.
+
+```tsx
+<AgentWidget agent="support" position="bottom-right" />
+```
+
+It takes `position` (`"bottom-right"` or `"bottom-left"`), plus the same `shortcut` and `open` props as the panel (no shortcut by default). Escape closes it and focus returns to the launcher.
+
+## Inline
+
+A chat that fills its container, for a page or a card of its own. Give the container a height.
+
+```tsx
+<div style={{ height: 600 }}>
+  <AgentInline agent="support" />
+</div>
+```
+
+## Shared props
+
+All three take these, plus `useAgent`'s options (`api`, `threadId`, `persist`).
+
+| Prop | Does |
+| --- | --- |
+| `agent` | The agent's name, as in `agents/<name>`. |
+| `title` | Header text. |
+| `suggestions` | Prompts shown on an empty chat. Clicking one sends it. |
+| `history` | Show past chats. Default `true`; needs a [store](/data). With `auth`, the list comes from the server; without it, from the threads this browser started. |
+| `labels` | Replace any built-in text, for example to translate it. |
+| `renderTool` | `(part, { approve, deny }) => ReactNode`. Render a tool call your own way; return `undefined` for the built-in card. |
+| `renderText` | `(text) => ReactNode`. Render reply text yourself instead of with Streamdown. |
+| `theme` | `"system"` (default), `"light"` or `"dark"`. |
+| `className` | Added to the layout's root element. |
+
+Tool calls that need [approval](/agents#approvals) show Approve and Deny buttons, and the message box waits until the request is answered.
+
+## Theming
+
+The layouts style themselves; there is no CSS file to import and no Tailwind to set up. Set any of these variables anywhere above the component, for example on `:root`:
+
+```css
+:root {
+  --loom-accent: #4f46e5;
+  --loom-accent-fg: #fff;
+  --loom-radius: 10px;
+  --loom-font: "Inter", sans-serif;
+}
+```
+
+| Variable | Used for |
+| --- | --- |
+| `--loom-bg`, `--loom-fg` | Background and text. |
+| `--loom-muted` | Secondary text. |
+| `--loom-border` | Borders. |
+| `--loom-surface` | Your messages, code blocks, hover states. |
+| `--loom-accent`, `--loom-accent-fg` | Buttons and the launcher. |
+| `--loom-danger` | Errors. |
+| `--loom-radius`, `--loom-font`, `--loom-shadow` | Shape, type, and depth. |
+
+With `theme="system"`, the layouts follow the operating system, and a `dark` or `light` class or `data-theme` attribute on a parent element. Loom's styles live in a CSS layer, so any rule in your own stylesheet wins without `!important`.
+
+## Building your own
+
+For a layout of your own, use `useAgent` from `useloom/react` directly: it returns the messages, the send and stop functions, approvals, and past chats. See [Quickstart](/quickstart#chat-from-the-client).

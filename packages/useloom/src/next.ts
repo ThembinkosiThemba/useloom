@@ -5,7 +5,7 @@ type RouteContext = { params: Promise<{ name: string }> };
 /**
  * One route for every agent. In `app/api/agents/[name]/route.ts`:
  *
- *   export const { GET, POST } = createRouteHandler({ support });
+ *   export const { GET, POST, DELETE } = createRouteHandler({ support });
  */
 export function createRouteHandler(agents: Record<string, Agent>) {
   async function handle(request: Request, { params }: RouteContext) {
@@ -16,5 +16,5 @@ export function createRouteHandler(agents: Record<string, Agent>) {
     }
     return agent.fetch(request);
   }
-  return { GET: handle, POST: handle };
+  return { GET: handle, POST: handle, DELETE: handle };
 }

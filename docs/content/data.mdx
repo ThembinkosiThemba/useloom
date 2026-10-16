@@ -52,7 +52,33 @@ defineAgent({ model, store: memoryStore() });
 
 ### Loading threads
 
-With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread, and `useAgent` calls it for you. When the agent has an `auth` hook, threads are scoped to the signed-in user. Without `auth`, the thread id is what keeps a conversation private, so Loom generates 128-bit random ids.
+With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread, and `useAgent` calls it for you. When the agent has an `auth` hook, threads are scoped to the signed-in user. Without `auth`, the thread id is what keeps a conversation private, so Loom generates 128-bit random ids. Thread ids are letters, numbers, `-` and `_`.
+
+### Listing and deleting threads
+
+| Request | Does |
+| --- | --- |
+| `GET ?threads` | The caller's threads, newest first: `{ threads: [{ id, title, updatedAt }] }`. Takes `limit` (default 50, at most 100) and `before` (a timestamp, to page). |
+| `DELETE ?threadId=<id>` | Deletes one of the caller's threads. |
+
+Listing needs `auth` on the agent: without it, a thread id is the only secret, so the server never lists threads. `useAgent({ listThreads: true })` then lists the threads this browser started instead. The title is the thread's first user message, shortened.
+
+### Your own store
+
+A store is four functions. Keys are opaque strings Loom builds (`<user id>/<thread id>` with `auth`).
+
+```ts
+import type { Store } from "useloom";
+
+const store: Store = {
+  load: (key) => ..., // the thread's messages, or null
+  save: (key, messages) => ..., // threadTitle(messages) from "useloom" gives the list title
+  list: (prefix, { limit, before }) => ..., // [{ id, title, updatedAt }], newest first; id is the key minus prefix
+  delete: (key) => ...,
+};
+```
+
+`list` must leave out keys that have another `/` after the prefix: those belong to a user whose id starts with the same characters.
 
 ## Supabase connector
 

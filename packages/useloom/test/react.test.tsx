@@ -12,25 +12,45 @@ const saved: UIMessage[] = [
 let requests: string[];
 let posts: { id: string; message?: any; messages?: any[] }[];
 
-function serve(threads: Record<string, UIMessage[]>, status = 200) {
+/** Fakes an agent endpoint. `listed` is what `?threads` returns; null answers 403 (no auth). */
+function serve(threads: Record<string, UIMessage[]>, status = 200, listed: unknown[] | null = null) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "POST") {
-        posts.push(JSON.parse(String(init.body)));
-        // A continuation like Loom's: the approved tool ran, so its call completes.
-        const chunks = [
-          { type: "start", messageId: "2" },
-          { type: "tool-output-available", toolCallId: "call-1", output: { refunded: "42" } },
-          { type: "finish" },
-        ];
+        const body = JSON.parse(String(init.body));
+        posts.push(body);
+        const sent = body.message ?? body.messages.at(-1);
+        // A new user message gets a text reply. A continuation like Loom's: the approved tool ran,
+        // so its call completes.
+        const chunks =
+          sent.role === "user"
+            ? [
+                { type: "start", messageId: "reply" },
+                { type: "text-start", id: "t" },
+                { type: "text-delta", id: "t", delta: "On its way." },
+                { type: "text-end", id: "t" },
+                { type: "finish" },
+              ]
+            : [
+                { type: "start", messageId: "2" },
+                { type: "tool-output-available", toolCallId: "call-1", output: { refunded: "42" } },
+                { type: "finish" },
+              ];
         const sse = [...chunks.map((c) => JSON.stringify(c)), "[DONE]"].map((c) => `data: ${c}\n\n`).join("");
         return new Response(sse, {
           headers: { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
         });
       }
       const url = new URL(String(input), "http://localhost");
+      if (init?.method === "DELETE") {
+        requests.push(`DELETE ${url.pathname}?${url.searchParams}`);
+        return new Response(null, { status: 204 });
+      }
       requests.push(`${url.pathname}?${url.searchParams}`);
+      if (url.searchParams.has("threads")) {
+        return listed ? Response.json({ threads: listed }) : new Response("{}", { status: 403 });
+      }
       if (status !== 200) return new Response("{}", { status });
       return Response.json({ messages: threads[url.searchParams.get("threadId") ?? ""] ?? [] });
     }),
@@ -166,5 +186,49 @@ describe("useAgent", () => {
     const { result } = renderHook(() => useAgent("support"));
     await waitFor(() => expect(result.current.messages).toHaveLength(3));
     expect(result.current.usage).toEqual({ inputTokens: 13, outputTokens: 2, totalTokens: 15 });
+  });
+
+  it("lists the server's threads and opens one", async () => {
+    const listed = [{ id: "thread-b", title: "Refund order 42", updatedAt: 2 }];
+    serve({ "thread-b": saved }, 200, listed);
+    const { result } = renderHook(() => useAgent("support", { listThreads: true }));
+
+    await waitFor(() => expect(result.current.threads).toEqual(listed));
+    act(() => result.current.openThread("thread-b"));
+    expect(result.current.threadId).toBe("thread-b");
+    await waitFor(() => expect(result.current.messages).toEqual(saved));
+  });
+
+  it("lists the threads this browser started when the server cannot list", async () => {
+    serve({}, 200, null);
+    const { result } = renderHook(() => useAgent("support", { listThreads: true }));
+    await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+    expect(result.current.threads).toEqual([]);
+
+    await act(async () => {
+      await result.current.sendMessage({ text: "Where is my order?" });
+    });
+    await waitFor(() => expect(result.current.threads).toHaveLength(1));
+    expect(result.current.threads[0]).toMatchObject({ id: result.current.threadId, title: "Where is my order?" });
+  });
+
+  it("deletes a thread, and starts a new one when it was the open one", async () => {
+    localStorage.setItem("loom:thread:support", "thread-a");
+    serve({ "thread-a": saved }, 200, []);
+    const { result } = renderHook(() => useAgent("support", { listThreads: true }));
+    await waitFor(() => expect(result.current.messages).toEqual(saved));
+
+    await act(async () => {
+      await result.current.deleteThread("thread-a");
+    });
+    expect(requests).toContain("DELETE /api/agents/support?threadId=thread-a");
+    expect(result.current.threadId).not.toBe("thread-a");
+  });
+
+  it("does not request the thread list unless asked", async () => {
+    serve({}, 200, []);
+    const { result } = renderHook(() => useAgent("support"));
+    await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+    expect(requests.some((r) => r.includes("threads"))).toBe(false);
   });
 });

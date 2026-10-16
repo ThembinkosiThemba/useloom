@@ -84,14 +84,41 @@ Then add one route that serves every agent:
 import { createRouteHandler } from "useloom/next";
 import { agents } from "@/.loom/agents";
 
-export const { GET, POST } = createRouteHandler(agents);
+export const { GET, POST, DELETE } = createRouteHandler(agents);
 ```
 
 Add `.loom/` to your `.gitignore`; it is regenerated every time.
 
 Not using Next.js? Run `npx loom dev` beside your dev server, and `npx loom gen` before your build.
 
+### Put it on screen
+
+The quickest way is a ready-made layout. Install Streamdown, which renders the replies, and add a panel to your root layout:
+
+```bash
+npm i streamdown
+```
+
+```tsx app/layout.tsx
+import { AgentPanel } from "useloom/ui";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <AgentPanel agent="support" />
+      </body>
+    </html>
+  );
+}
+```
+
+There is also a floating `AgentWidget` and an `AgentInline` chat. See [Layouts](/layouts).
+
 ### Chat from the client
+
+To build your own interface instead, use the `useAgent` hook:
 
 ```tsx app/support/page.tsx
 "use client";
@@ -110,6 +137,8 @@ export default function Support() {
 | `threadId` | The current thread. Remembered per agent in `localStorage`, so a refresh resumes it. |
 | `newThread()` | Starts a new, empty thread. |
 | `isLoadingHistory` | True while a saved thread loads. |
+| `threads` | Past threads, newest first, with `useAgent(name, { listThreads: true })`. See [Listing threads](/data#listing-and-deleting-threads). |
+| `openThread(id)`, `deleteThread(id)` | Switch to a past thread, or delete one. |
 | `pendingApprovals` | Tool calls waiting for the user. Answer with `approve(id)` or `deny(id, reason)`. See [Approvals](/agents#approvals). |
 | `usage` | Token totals for the thread. |
 

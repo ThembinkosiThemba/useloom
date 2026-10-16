@@ -9,6 +9,9 @@ import {
 } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LoomMessageMetadata, LoomUIMessage } from "./agent";
+import { threadTitle, type ThreadSummary } from "./store";
+
+export type { ThreadSummary } from "./store";
 
 /** A tool call waiting for the user to approve or deny it. */
 export interface PendingApproval {
@@ -32,11 +35,17 @@ export interface UseAgentOptions {
   threadId?: string;
   /** Remember the thread across page loads. Default true. */
   persist?: boolean;
+  /**
+   * Load the list of past threads into `threads`. With `auth` on the agent the server lists the
+   * user's threads; without it, Loom lists the threads this browser started. Default false.
+   */
+  listThreads?: boolean;
 }
 
 /**
  * Chat with a Loom agent. Returns the AI SDK's `useChat` helpers, plus:
  * - `threadId`, `newThread()`, and `isLoadingHistory` for saved conversations
+ * - `threads`, `openThread(id)`, `deleteThread(id)` for past conversations (with `listThreads`)
  * - `pendingApprovals`, `approve(id)`, and `deny(id, reason)` for tools that need approval;
  *   the conversation continues on its own once every pending call is answered
  * - `usage`: token totals for the thread. Each assistant message's `metadata` has its own.
@@ -45,6 +54,8 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
   const api = options.api ?? `/api/agents/${encodeURIComponent(name)}`;
   const persist = options.persist !== false && options.threadId === undefined;
   const storageKey = `loom:thread:${name}`;
+  const threadsKey = `loom:threads:${name}`;
+  const listing = options.listThreads === true;
 
   // No randomness on the server: prerendering (e.g. Next's cacheComponents) rejects it. The id is
   // never rendered, so the browser creating its own on first render causes no hydration mismatch.
@@ -74,10 +85,15 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
       }),
     [api],
   );
+  // useChat keeps the callbacks of the chat it first created, so route onFinish through a ref.
+  const finished = useRef<(messages: LoomUIMessage[]) => void>(undefined);
   const chat = useChat<LoomUIMessage>({
     id: threadId,
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    onFinish: ({ messages, isError }) => {
+      if (!isError) finished.current?.(messages);
+    },
   });
   const { setMessages, addToolApprovalResponse, messages } = chat;
 
@@ -102,6 +118,38 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
   }, [api, threadId, setMessages]);
 
   const newThread = useCallback(() => setOwnThreadId(createThreadId()), []);
+  /** Switches to a past thread. Has no effect when `threadId` is passed in as an option. */
+  const openThread = useCallback((id: string) => setOwnThreadId(id), []);
+
+  const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  const refreshThreads = useCallback(async () => {
+    if (!listing) return;
+    const listed = await fetchThreads(api);
+    setThreads(listed ?? readThreads(threadsKey));
+  }, [api, listing, threadsKey]);
+  useEffect(() => {
+    void refreshThreads();
+  }, [refreshThreads]);
+
+  // When a reply finishes, remember the thread in this browser (for agents the server cannot
+  // list) and refresh the list, so a new conversation appears in it.
+  const remember = options.persist !== false;
+  useEffect(() => {
+    finished.current = (all) => {
+      if (remember) rememberThread(threadsKey, { id: threadId, title: threadTitle(all), updatedAt: Date.now() });
+      void refreshThreads();
+    };
+  }, [remember, threadsKey, threadId, refreshThreads]);
+
+  const deleteThread = useCallback(
+    async (id: string) => {
+      await fetch(withQuery(api, `threadId=${encodeURIComponent(id)}`), { method: "DELETE" }).catch(() => undefined);
+      forgetThread(threadsKey, id);
+      if (id === ownThreadId) setOwnThreadId(createThreadId());
+      await refreshThreads();
+    },
+    [api, threadsKey, ownThreadId, refreshThreads],
+  );
 
   const approve = useCallback(
     (approvalId: string, reason?: string) => addToolApprovalResponse({ id: approvalId, approved: true, reason }),
@@ -115,7 +163,19 @@ export function useAgent(name: string, options: UseAgentOptions = {}) {
   const pendingApprovals = useMemo(() => findPendingApprovals(messages), [messages]);
   const usage = useMemo(() => sumUsage(messages), [messages]);
 
-  return { ...chat, threadId, newThread, isLoadingHistory, pendingApprovals, approve, deny, usage };
+  return {
+    ...chat,
+    threadId,
+    newThread,
+    isLoadingHistory,
+    threads,
+    openThread,
+    deleteThread,
+    pendingApprovals,
+    approve,
+    deny,
+    usage,
+  };
 }
 
 export function findPendingApprovals(messages: LoomUIMessage[]): PendingApproval[] {
@@ -156,14 +216,49 @@ export async function loadThread(
   threadId: string,
 ): Promise<{ messages: LoomUIMessage[]; stored: boolean }> {
   try {
-    const separator = api.includes("?") ? "&" : "?";
-    const res = await fetch(`${api}${separator}threadId=${encodeURIComponent(threadId)}`);
+    const res = await fetch(withQuery(api, `threadId=${encodeURIComponent(threadId)}`));
     if (!res.ok) return { messages: [], stored: false };
     const body = (await res.json()) as { messages?: LoomUIMessage[] };
     return { messages: Array.isArray(body.messages) ? body.messages : [], stored: true };
   } catch {
     return { messages: [], stored: false };
   }
+}
+
+/** The caller's threads from the server, or null when it cannot list them (no store or no auth). */
+async function fetchThreads(api: string): Promise<ThreadSummary[] | null> {
+  try {
+    const res = await fetch(withQuery(api, "threads"));
+    if (!res.ok) return null;
+    const body = (await res.json()) as { threads?: ThreadSummary[] };
+    return Array.isArray(body.threads) ? body.threads : null;
+  } catch {
+    return null;
+  }
+}
+
+function withQuery(api: string, query: string) {
+  return `${api}${api.includes("?") ? "&" : "?"}${query}`;
+}
+
+const REMEMBERED_THREADS = 50;
+
+function readThreads(key: string): ThreadSummary[] {
+  try {
+    const list = JSON.parse(readStorage(key) ?? "[]") as ThreadSummary[];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberThread(key: string, thread: ThreadSummary) {
+  const list = [thread, ...readThreads(key).filter((t) => t.id !== thread.id)].slice(0, REMEMBERED_THREADS);
+  writeStorage(key, JSON.stringify(list));
+}
+
+function forgetThread(key: string, id: string) {
+  writeStorage(key, JSON.stringify(readThreads(key).filter((t) => t.id !== id)));
 }
 
 /** 128 random bits. Without `auth`, the thread id is what keeps a conversation private. */

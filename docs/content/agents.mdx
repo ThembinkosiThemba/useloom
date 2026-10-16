@@ -39,7 +39,8 @@ export default defineAgent({
 | `tools` | AI SDK tools defined inline, in addition to `tools/`. |
 | `connectors` | Tool bundles for external systems. See [Stores and connectors](/data). |
 | `store` | Where threads are saved. See [Stores and connectors](/data). |
-| `auth` | Returns the signed-in user, or `null` to reject the request with `401`. |
+| `auth` | Reads the caller from your app's session. Returns the user, or `null` for `401`. See [Auth and access](/auth). |
+| `access` | Which callers get which tools, by name. See [Auth and access](/auth#access). |
 | `maxSteps` | Most model steps per request. Defaults to the AI SDK's 20. |
 | `approval` | Which tools need the user's approval, by name. See [Approvals](#approvals). |
 | `approvalSecret` | Signs approvals. Defaults to `LOOM_APPROVAL_SECRET`. |
@@ -63,7 +64,7 @@ export default tool({
 });
 ```
 
-Loom's `tool()` is the AI SDK's `tool()` with `context` typed for you. `context` holds `user` (from `auth`, or `null`), `threadId`, and `request`; the AI SDK's own `abortSignal`, `toolCallId` and `messages` sit beside it.
+Loom's `tool()` is the AI SDK's `tool()` with `context` typed for you. `context` holds `user` (from [`auth`](/auth)), `threadId`, and `request`; the AI SDK's own `abortSignal`, `toolCallId` and `messages` sit beside it.
 
 Any AI SDK tool works here and in `tools` on the agent: one from `ai`'s `tool()`, a provider's built-in tool such as web search, or tools from an MCP client. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide.
 
@@ -108,7 +109,7 @@ In Next.js, one route serves every agent:
 import { createRouteHandler } from "useloom/next";
 import { agents } from "@/.loom/agents";
 
-export const { GET, POST } = createRouteHandler(agents);
+export const { GET, POST, DELETE } = createRouteHandler(agents);
 ```
 
 Anywhere else that speaks `Request` and `Response`:

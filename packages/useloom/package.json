@@ -26,6 +26,10 @@
       "types": "./dist/react.d.mts",
       "default": "./dist/react.mjs"
     },
+    "./ui": {
+      "types": "./dist/ui.d.mts",
+      "default": "./dist/ui.mjs"
+    },
     "./next": {
       "types": "./dist/next.d.mts",
       "default": "./dist/next.mjs"
@@ -56,20 +60,23 @@
     "llm",
     "nextjs",
     "react",
-    "supabase"
+    "supabase",
+    "chat-ui"
   ],
   "scripts": {
     "build": "tsdown && node scripts/copy-templates.mjs",
     "dev": "tsdown --watch",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/types",
+    "build:css": "node scripts/build-ui-css.mjs"
   },
   "peerDependencies": {
     "@ai-sdk/react": "^4.0.0",
     "@supabase/supabase-js": "^2.0.0",
     "ai": "^7.0.0",
     "react": "^19.0.0",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "streamdown": "^2.7.0"
   },
   "peerDependenciesMeta": {
     "@ai-sdk/react": {
@@ -83,11 +90,15 @@
     },
     "@supabase/supabase-js": {
       "optional": true
+    },
+    "streamdown": {
+      "optional": true
     }
   },
   "devDependencies": {
     "@ai-sdk/react": "^4.0.143",
     "@supabase/supabase-js": "^2.117.3",
+    "@tailwindcss/cli": "^4.3.3",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
@@ -96,6 +107,8 @@
     "jsdom": "^30.1.2",
     "react": "^19.3.0",
     "react-dom": "19.3.0",
+    "streamdown": "^2.7.0",
+    "tailwindcss": "^4.3.3",
     "tsdown": "^0.23.1",
     "typescript": "^5.9.3",
     "vitest": "^5.0.4",

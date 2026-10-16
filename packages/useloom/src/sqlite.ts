@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { Store } from "./store";
+import { threadTitle, type Store, type ThreadSummary } from "./store";
 
 /** The synchronous API shared by node:sqlite's DatabaseSync and better-sqlite3. */
 export interface SqliteDatabase {
@@ -8,6 +8,7 @@ export interface SqliteDatabase {
   prepare(sql: string): {
     run(...params: any[]): unknown;
     get(...params: any[]): unknown;
+    all(...params: any[]): unknown[];
   };
 }
 
@@ -38,11 +39,8 @@ export function sqliteStore(options: SqliteStoreOptions | string = {}): SqliteSt
   const table = opts.table ?? "loom_threads";
   if (!IDENTIFIER.test(table)) throw new Error(`Loom: "${table}" is not a valid table name.`);
 
-  type Statements = {
-    db: SqliteDatabase;
-    select: ReturnType<SqliteDatabase["prepare"]>;
-    upsert: ReturnType<SqliteDatabase["prepare"]>;
-  };
+  type Statement = ReturnType<SqliteDatabase["prepare"]>;
+  type Statements = { db: SqliteDatabase; select: Statement; upsert: Statement; list: Statement; remove: Statement };
   let ready: Promise<Statements> | undefined;
 
   // Opened on first use, so importing an agent never touches the disk.
@@ -53,16 +51,26 @@ export function sqliteStore(options: SqliteStoreOptions | string = {}): SqliteSt
         `CREATE TABLE IF NOT EXISTS ${table} (
           key TEXT PRIMARY KEY,
           messages TEXT NOT NULL,
-          updated_at INTEGER NOT NULL
+          updated_at INTEGER NOT NULL,
+          title TEXT NOT NULL DEFAULT ''
         )`,
       );
+      migrate(db, table);
       return {
         db,
         select: db.prepare(`SELECT messages FROM ${table} WHERE key = ?`),
         upsert: db.prepare(
-          `INSERT INTO ${table} (key, messages, updated_at) VALUES (?, ?, ?)
-           ON CONFLICT(key) DO UPDATE SET messages = excluded.messages, updated_at = excluded.updated_at`,
+          `INSERT INTO ${table} (key, messages, updated_at, title) VALUES (?, ?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET
+             messages = excluded.messages, updated_at = excluded.updated_at, title = excluded.title`,
         ),
+        // Keys under the prefix with no further "/": another user's keys never match.
+        list: db.prepare(
+          `SELECT substr(key, ?) AS id, title, updated_at AS updatedAt FROM ${table}
+           WHERE substr(key, 1, ?) = ? AND instr(substr(key, ?), '/') = 0 AND updated_at < ?
+           ORDER BY updated_at DESC LIMIT ?`,
+        ),
+        remove: db.prepare(`DELETE FROM ${table} WHERE key = ?`),
       };
     })().catch((error) => {
       ready = undefined;
@@ -77,7 +85,16 @@ export function sqliteStore(options: SqliteStoreOptions | string = {}): SqliteSt
     },
     async save(key, messages) {
       const { upsert } = await open();
-      upsert.run(key, JSON.stringify(messages), Date.now());
+      upsert.run(key, JSON.stringify(messages), Date.now(), threadTitle(messages));
+    },
+    async list(prefix, { limit = 50, before } = {}) {
+      const { list } = await open();
+      const start = prefix.length + 1;
+      return list.all(start, prefix.length, prefix, start, before ?? Number.MAX_SAFE_INTEGER, limit) as ThreadSummary[];
+    },
+    async delete(key) {
+      const { remove } = await open();
+      remove.run(key);
     },
     async close() {
       const opened = ready;
@@ -86,6 +103,17 @@ export function sqliteStore(options: SqliteStoreOptions | string = {}): SqliteSt
       (await opened.catch(() => null))?.db.close();
     },
   };
+}
+
+/** Brings a table from an older Loom up to date: adds `title` and fills it from each thread. */
+function migrate(db: SqliteDatabase, table: string) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (columns.some((c) => c.name === "title")) return;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN title TEXT NOT NULL DEFAULT ''`);
+  const update = db.prepare(`UPDATE ${table} SET title = ? WHERE key = ?`);
+  for (const row of db.prepare(`SELECT key, messages FROM ${table}`).all() as { key: string; messages: string }[]) {
+    update.run(threadTitle(JSON.parse(row.messages)), row.key);
+  }
 }
 
 async function openFile(file: string): Promise<SqliteDatabase> {

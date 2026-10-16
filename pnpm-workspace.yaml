@@ -6,6 +6,7 @@ packages:
   - packages/useloom/templates/*
 
 allowBuilds:
+  '@parcel/watcher': false
   esbuild: true
   sharp: false
   unrs-resolver: false

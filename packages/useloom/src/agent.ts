@@ -22,6 +22,35 @@ export interface AgentUser {
   id: string;
 }
 
+/**
+ * Declare your app's user type once; `auth`, `access` and every tool's `context.user` then use it:
+ *
+ *   declare module "useloom" {
+ *     interface Register {
+ *       user: { id: string; role: "admin" | "member" };
+ *     }
+ *   }
+ *
+ * With a registered user, every agent must have `auth`, so `context.user` is never null.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface Register {}
+
+/** The user `auth` returns: the registered type, or `{ id: string }`. */
+export type LoomUser = Register extends { user: infer U extends AgentUser } ? U : AgentUser;
+
+/** The caller as tools see it. `null` only when no user type is registered and the agent has no `auth`. */
+export type Caller = Register extends { user: AgentUser } ? LoomUser : LoomUser | null;
+
+/**
+ * Reads the caller from your app's own session (cookie, JWT, API key). Return the user, or `null`
+ * to answer 401. Throw a `Response` to answer with it instead, e.g. a 403.
+ */
+export type AuthHook = (request: Request) => LoomUser | null | undefined | Promise<LoomUser | null | undefined>;
+
+/** Whether this caller may use a tool. A tool it may not use is removed before the model sees it. */
+export type Access = (user: Caller, ctx: ToolContext) => boolean | Promise<boolean>;
+
 /** Sent with every assistant message, and saved with it when the agent has a store. */
 export interface LoomMessageMetadata {
   /** When the reply started, in milliseconds since the epoch. */
@@ -41,7 +70,7 @@ export interface LoomMessageMetadata {
 
 export type LoomUIMessage = UIMessage<LoomMessageMetadata>;
 
-export interface AgentConfig<User extends AgentUser = AgentUser> {
+interface AgentOptions {
   model: AgentModel;
   instructions?: string;
   /** AI SDK tools: from Loom's `tool()`, `ai`'s `tool()`, a provider, or an MCP client. */
@@ -49,8 +78,6 @@ export interface AgentConfig<User extends AgentUser = AgentUser> {
   /** Bundles of tools for external systems, e.g. supabaseTools() from "useloom/supabase". */
   connectors?: Connector[];
   store?: Store;
-  /** Return the signed-in user, or null to reject the request with 401. */
-  auth?: (request: Request) => User | null | undefined | Promise<User | null | undefined>;
   /** Maximum model steps per request. The AI SDK default (20) applies when omitted. */
   maxSteps?: number;
   /**
@@ -59,14 +86,24 @@ export interface AgentConfig<User extends AgentUser = AgentUser> {
    */
   approval?: Record<string, Approval>;
   /**
+   * Which callers may use which tools, by tool name. Checked on every request; a tool the caller
+   * may not use is left out of the request entirely, so the model never sees or calls it.
+   * Tools without a rule are open to every caller.
+   */
+  access?: Record<string, Access>;
+  /**
    * Signs approval requests so a client cannot forge an approval. Defaults to the
    * LOOM_APPROVAL_SECRET environment variable. Required in production when any tool needs approval.
    */
   approvalSecret?: string;
 }
 
+/** `auth` is required once a user type is registered (see {@link Register}). */
+export type AgentConfig = AgentOptions &
+  (Register extends { user: AgentUser } ? { auth: AuthHook } : { auth?: AuthHook });
+
 export interface Agent {
-  readonly config: AgentConfig<any>;
+  readonly config: AgentConfig;
   /**
    * Web-standard handler. POST `{ id, message }` to chat (with a store, the server keeps the
    * history), or `{ id, messages }` without one. GET `?threadId=` loads a stored thread.
@@ -74,7 +111,7 @@ export interface Agent {
   fetch(request: Request): Promise<Response>;
 }
 
-export function defineAgent<User extends AgentUser>(config: AgentConfig<User>): Agent {
+export function defineAgent(config: AgentConfig): Agent {
   if (typeof (config.model as unknown) === "string") {
     throw new TypeError(
       `Loom: "model" must be a model instance, e.g. anthropic("${String(config.model)}"). ` +
@@ -85,31 +122,51 @@ export function defineAgent<User extends AgentUser>(config: AgentConfig<User>): 
   const allTools = collectTools(config);
   const model = modelName(config.model);
   // Built on the first chat request: an agent from agent.ts is only complete once its folder's tools are merged in.
-  let runner: ToolLoopAgent<ToolContext<User>, ToolSet> | undefined;
+  let runner: ToolLoopAgent<CallOptions, ToolSet> | undefined;
 
   return {
     config,
     async fetch(request) {
-      let user: User | null = null;
+      let user: LoomUser | null = null;
       if (config.auth) {
-        user = (await config.auth(request)) ?? null;
+        try {
+          user = (await config.auth(request)) ?? null;
+        } catch (e) {
+          if (e instanceof Response) return e;
+          throw e;
+        }
         if (!user) return error(401, "Unauthorized");
       }
 
-      if (request.method === "GET") {
-        const threadId = new URL(request.url).searchParams.get("threadId");
-        if (!config.store) return error(404, "This agent has no store");
-        if (!threadId) return error(400, "Missing threadId");
-        const messages = (await config.store.load(storeKey(user, threadId))) ?? [];
+      if (request.method === "GET" || request.method === "DELETE") {
+        const store = config.store;
+        if (!store) return error(404, "This agent has no store");
+        const params = new URL(request.url).searchParams;
+
+        if (request.method === "GET" && params.has("threads")) {
+          // Without auth a thread id is the only secret, so threads are never listed.
+          if (!user) return error(403, "Listing threads needs auth on the agent");
+          const limit = Math.min(Number(params.get("limit")) || 50, 100);
+          const before = Number(params.get("before")) || undefined;
+          return Response.json({ threads: await store.list(`${user.id}/`, { limit, before }) });
+        }
+
+        const threadId = params.get("threadId");
+        if (!threadId || !THREAD_ID.test(threadId)) return error(400, "Missing or invalid threadId");
+        if (request.method === "DELETE") {
+          await store.delete(storeKey(user, threadId));
+          return new Response(null, { status: 204 });
+        }
+        const messages = (await store.load(storeKey(user, threadId))) ?? [];
         return Response.json({ messages });
       }
 
       if (request.method !== "POST") {
-        return error(405, "Method not allowed", { Allow: "GET, POST" });
+        return error(405, "Method not allowed", { Allow: "GET, POST, DELETE" });
       }
 
       if (!runner) {
-        const built = createRunner<User>(config, allTools);
+        const built = createRunner(config, allTools);
         if (built instanceof Error) {
           console.error(built.message);
           return error(500, built.message);
@@ -125,6 +182,7 @@ export function defineAgent<User extends AgentUser>(config: AgentConfig<User>): 
       if (!body || typeof body.id !== "string") {
         return error(400, "Expected a JSON body of { id, message } or { id, messages }");
       }
+      if (!THREAD_ID.test(body.id)) return error(400, "Invalid thread id");
       const threadId = body.id;
       const store = config.store;
 
@@ -153,6 +211,7 @@ export function defineAgent<User extends AgentUser>(config: AgentConfig<User>): 
         }
       }
 
+      const context = { user, threadId, request } as ToolContext;
       const startedAt = Date.now();
       // After an approval the reply continues the last assistant message: carry its totals forward.
       const last = uiMessages.at(-1);
@@ -160,7 +219,7 @@ export function defineAgent<User extends AgentUser>(config: AgentConfig<User>): 
       return createAgentUIStreamResponse({
         agent: runner,
         uiMessages,
-        options: { user, threadId, request },
+        options: { context, denied: await deniedTools(config, context) },
         abortSignal: request.signal,
         originalMessages: uiMessages,
         generateMessageId: generateId,
@@ -269,7 +328,7 @@ function isTool(value: unknown): value is ToolSet[string] {
   return "inputSchema" in value || (value as { type?: unknown }).type === "provider";
 }
 
-function collectTools(config: AgentConfig<any>): ToolSet {
+function collectTools(config: AgentConfig): ToolSet {
   const tools: ToolSet = { ...config.tools };
   for (const c of config.connectors ?? []) {
     for (const [name, t] of Object.entries(c.tools)) {
@@ -282,17 +341,18 @@ function collectTools(config: AgentConfig<any>): ToolSet {
   return tools;
 }
 
+/** What each request hands the agent: the tool context, and the tools this caller may not use. */
+type CallOptions = { context: ToolContext; denied: string[] };
+
 /**
  * The AI SDK agent behind a Loom agent. Built once; the caller reaches it per request as call
- * `options`, which `prepareCall` hands to every tool as its context.
+ * `options`, which `prepareCall` hands to every tool as its context, leaving out denied tools.
  */
-function createRunner<User>(
-  config: AgentConfig<any>,
-  tools: ToolSet,
-): ToolLoopAgent<ToolContext<User>, ToolSet> | Error {
+function createRunner(config: AgentConfig, tools: ToolSet): ToolLoopAgent<CallOptions, ToolSet> | Error {
   let rules: Record<string, Approval>;
   try {
     rules = approvalRules(config, tools);
+    checkNames("access", config.access, tools);
   } catch (e) {
     return e as Error;
   }
@@ -300,7 +360,7 @@ function createRunner<User>(
   if (secret instanceof Error) return secret;
 
   const names = Object.keys(tools);
-  return new ToolLoopAgent<ToolContext<User>, ToolSet>({
+  return new ToolLoopAgent<CallOptions, ToolSet>({
     model: config.model,
     instructions: config.instructions,
     tools,
@@ -311,20 +371,35 @@ function createRunner<User>(
     }),
     prepareCall: ({ options, ...call }) => ({
       ...call,
-      toolsContext: Object.fromEntries(names.map((name) => [name, options])),
+      // Denied tools are left out of the call, not just hidden: the AI SDK refuses calls to them.
+      tools: options.denied.length
+        ? Object.fromEntries(Object.entries(tools).filter(([name]) => !options.denied.includes(name)))
+        : tools,
+      toolsContext: Object.fromEntries(names.map((name) => [name, options.context])),
     }),
   });
 }
 
-/** The effective approval rule per tool: the agent's `approval` setting wins over a connector's default. */
-function approvalRules(config: AgentConfig<any>, tools: ToolSet) {
-  const unknown = Object.keys(config.approval ?? {}).filter((name) => !Object.hasOwn(tools, name));
+/** The tools this caller may not use, from the agent's `access` rules. */
+async function deniedTools(config: AgentConfig, context: ToolContext): Promise<string[]> {
+  const rules = Object.entries(config.access ?? {});
+  const allowed = await Promise.all(rules.map(([, rule]) => rule(context.user, context)));
+  return rules.filter((_, i) => !allowed[i]).map(([name]) => name);
+}
+
+function checkNames(setting: string, names: Record<string, unknown> | undefined, tools: ToolSet) {
+  const unknown = Object.keys(names ?? {}).filter((name) => !Object.hasOwn(tools, name));
   if (unknown.length > 0) {
     throw new Error(
-      `Loom: approval lists tools this agent does not have: ${unknown.join(", ")}. ` +
+      `Loom: ${setting} lists tools this agent does not have: ${unknown.join(", ")}. ` +
         `Tools: ${Object.keys(tools).join(", ") || "none"}.`,
     );
   }
+}
+
+/** The effective approval rule per tool: the agent's `approval` setting wins over a connector's default. */
+function approvalRules(config: AgentConfig, tools: ToolSet) {
+  checkNames("approval", config.approval, tools);
   const rules: Record<string, Approval> = {};
   for (const c of config.connectors ?? []) Object.assign(rules, c.approval);
   Object.assign(rules, config.approval);
@@ -338,7 +413,7 @@ function toolApproval(rules: Record<string, Approval>): ToolApprovalConfiguratio
       name,
       rule === true
         ? "user-approval"
-        : async (input: unknown, { toolContext }: { toolContext: ToolContext<any> }) =>
+        : async (input: unknown, { toolContext }: { toolContext: ToolContext }) =>
             (await (rule as Exclude<Approval, boolean>)(input, toolContext)) ? "user-approval" : undefined,
     ]),
   ) as ToolApprovalConfiguration<ToolSet, any>;
@@ -347,7 +422,7 @@ function toolApproval(rules: Record<string, Approval>): ToolApprovalConfiguratio
 let devSecret: string | undefined;
 let warnedDevSecret = false;
 
-function approvalSecret(config: AgentConfig<any>): string | Error {
+function approvalSecret(config: AgentConfig): string | Error {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
   const secret = config.approvalSecret ?? env.LOOM_APPROVAL_SECRET;
   if (secret) return secret;
@@ -389,6 +464,12 @@ function addUsage(a: LoomMessageMetadata["usage"], b: LoomMessageMetadata["usage
   }
   return sum as LoomMessageMetadata["usage"];
 }
+
+/**
+ * Thread ids are plain: no "/", so `user/thread` keys stay unambiguous and one user's threads can
+ * never be listed under another's prefix.
+ */
+const THREAD_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 function storeKey(user: AgentUser | null, threadId: string) {
   return user ? `${user.id}/${threadId}` : threadId;

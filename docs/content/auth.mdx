@@ -1,0 +1,114 @@
+---
+title: Auth and access
+description: Use the auth your app already has. Every tool knows who is calling, and you decide which tools each caller gets.
+---
+
+Loom does not add a login system. Your app already knows who is signed in; `auth` reads that from the request, and Loom hands the result to every tool.
+
+## The auth hook
+
+```ts agents/support/agent.ts
+import { anthropic } from "@ai-sdk/anthropic";
+import { defineAgent } from "useloom";
+import { getSession } from "@/lib/auth";
+
+export default defineAgent({
+  model: anthropic("claude-sonnet-5-5"),
+  auth: async (request) => {
+    const session = await getSession(request);
+    return session ? { id: session.userId, role: session.role } : null;
+  },
+});
+```
+
+- Return the user (any object with an `id`) to let the request through.
+- Return `null` to answer `401`.
+- Throw a `Response` to answer with it, for example a `403` for someone who is signed in but not allowed here.
+
+Saved threads are stored per user, so one user can never load or continue another's conversation.
+
+## Recipes
+
+A session cookie, with whatever session library your app uses:
+
+```ts
+auth: async (request) => {
+  const session = await sessions.fromCookie(request.headers.get("cookie"));
+  return session ? { id: session.userId, role: session.role } : null;
+},
+```
+
+A JWT in the `Authorization` header, here verified with `jose`:
+
+```ts
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+const keys = createRemoteJWKSet(new URL("https://auth.example.com/.well-known/jwks.json"));
+
+auth: async (request) => {
+  const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
+  if (!token) return null;
+  const { payload } = await jwtVerify(token, keys).catch(() => ({ payload: null }));
+  return payload?.sub ? { id: payload.sub, role: String(payload.role ?? "member") } : null;
+},
+```
+
+An API key, for agents that other services call:
+
+```ts
+auth: async (request) => {
+  const key = request.headers.get("x-api-key");
+  const owner = key ? await apiKeys.lookup(key) : null;
+  if (owner?.revoked) throw new Response("This key was revoked", { status: 403 });
+  return owner ? { id: owner.id, role: "service" } : null;
+},
+```
+
+## The caller in tools
+
+Every tool gets the caller as `context.user`, next to `threadId` and the `request`:
+
+```ts agents/support/tools/refund.ts
+export default tool({
+  description: "Refund an order",
+  inputSchema: z.object({ orderId: z.string() }),
+  execute: async ({ orderId }, { context }) => payments.refund(orderId, { by: context.user.id }),
+});
+```
+
+The tool decides what to do with it: call your own API with the user's id, pick the right tenant, or refuse.
+
+## Type the user once
+
+Tools live in their own files, so tell Loom your user type once. Put this in any `.ts` file in your project, for example `loom.d.ts`:
+
+```ts loom.d.ts
+import "useloom";
+
+declare module "useloom" {
+  interface Register {
+    user: { id: string; role: "admin" | "member" };
+  }
+}
+```
+
+Now `auth` must return that type, `context.user.role` is typed in every tool, and `auth` is required on every agent, so `context.user` is never `null`. Without it, `context.user` is `{ id: string } | null`.
+
+## Access
+
+`access` decides, per request, which tools a caller gets. A tool the caller may not use is left out of the request entirely: the model never sees it, and a call to it is refused.
+
+```ts agents/support/agent.ts
+export default defineAgent({
+  model,
+  auth,
+  access: {
+    refund: (user) => user.role === "admin",
+    exportCustomers: (user, { request }) => user.role === "admin" && isOfficeNetwork(request),
+  },
+});
+```
+
+- Rules cover tools from `tools/`, `agent.ts`, and connectors. A name the agent does not have fails the first request.
+- Tools without a rule are open to every caller.
+- Checks that depend on the input, such as refunds above a limit, belong in the tool itself, or in [`approval`](/agents#approvals) when the user should confirm them.

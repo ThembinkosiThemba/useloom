@@ -51,7 +51,7 @@ export default withLoom({});
 // app/api/agents/[name]/route.ts
 import { createRouteHandler } from "useloom/next";
 import { agents } from "@/.loom/agents";
-export const { GET, POST } = createRouteHandler(agents);
+export const { GET, POST, DELETE } = createRouteHandler(agents);
 ```
 
 ```tsx
@@ -70,6 +70,7 @@ Add `.loom/` to `.gitignore`. Not using Next.js? Run `npx loom dev` beside your 
 | `useloom/next` | `createRouteHandler` |
 | `useloom/next/plugin` | `withLoom` |
 | `useloom/react` | `useAgent` |
+| `useloom/ui` | `AgentPanel`, `AgentWidget`, `AgentInline`, `AgentChat` (needs `streamdown`) |
 | `useloom/sqlite` | `sqliteStore`: threads saved in a SQLite file |
 | `useloom/supabase` | `supabaseTools` |
 | `loom` (CLI) | `loom create`, `loom gen`, `loom dev` |
