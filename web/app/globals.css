@@ -60,3 +60,35 @@ body {
 .tok-s { color: var(--syntax-string); }
 .tok-c { color: var(--syntax-comment); font-style: italic; }
 .tok-f { color: var(--syntax-fn); }
+
+/* Loom's agent UI takes the site's tokens, so it reads as part of the page in light and dark. */
+:root {
+  --loom-bg: var(--background);
+  --loom-fg: var(--foreground);
+  --loom-muted: var(--muted);
+  --loom-border: var(--border);
+  --loom-surface: var(--subtle);
+  --loom-accent: var(--accent);
+  --loom-accent-fg: var(--accent-foreground);
+  --loom-font: var(--font-inter);
+}
+
+/* Agent openers styled like the rest of the site. Plain CSS beats Loom's layered styles. */
+.loom-nav-trigger {
+  height: 32px;
+  padding: 0 12px 0 10px;
+  font-size: 13px;
+}
+.loom-hero-trigger {
+  height: 44px;
+  padding: 0 20px 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 14px;
+}
+.loom-hero-trigger:hover {
+  background: var(--accent);
+  opacity: 0.9;
+}

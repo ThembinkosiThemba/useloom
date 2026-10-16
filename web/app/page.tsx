@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { AgentFiles } from "./_components/agent-files";
 import { AskLoom } from "./_components/ask-loom";
+import { SiteHeader } from "./_components/site-header";
 import { CopyCommand } from "./_components/copy-command";
 
 const FEATURES = [
@@ -49,29 +49,12 @@ const INCLUDED = [
   "Agent folders and codegen",
 ];
 
-const LEFT_OUT = ["Retrieval and embeddings", "Evals", "Workflow engines", "Voice"];
+const LEFT_OUT = ["Retrieval and embeddings", "Evals", "Workflow engines", "Voice agents"];
 
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur">
-        <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="font-semibold tracking-tight">
-            loom
-          </Link>
-          <div className="flex items-center gap-6 text-sm text-muted">
-            <a href="/docs" className="transition-colors hover:text-foreground">
-              Docs
-            </a>
-            <a href="/docs/quickstart" className="transition-colors hover:text-foreground">
-              Quickstart
-            </a>
-            <a href="https://github.com/ThembinkosiThemba/useloom" className="transition-colors hover:text-foreground">
-              GitHub
-            </a>
-          </div>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <main className="flex-1">
         <section className="mx-auto max-w-6xl px-4 pt-20 pb-16 sm:px-6 sm:pt-28">
