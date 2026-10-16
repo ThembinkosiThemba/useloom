@@ -143,24 +143,7 @@ Loom ships as one package, `useloom`, with separate entry points. Anything you d
 
 ## Contributing
 
-This repository is a pnpm workspace.
-
-```
-packages/useloom   the framework
-examples/next      example app (http://localhost:3001)
-docs               documentation site (Blume), served under /docs
-web                landing site (Next.js)
-```
-
-```bash
-pnpm install
-pnpm dev                          # landing site and docs
-pnpm dev:example                  # example app; add keys to examples/next/.env.local
-pnpm --filter useloom test        # framework tests
-pnpm --filter useloom typecheck
-```
-
-Common tasks live in the `Makefile`; run `make` to list them. Releases are one command, for example `make release-minor MSG="Add the MCP connector"`: it records the changelog entry, bumps the version, runs the checks, publishes to npm, and tags the release.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, set up the workspace, and open a pull request.
 
 ## License
 
