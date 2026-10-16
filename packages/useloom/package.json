@@ -1,6 +1,6 @@
 {
   "name": "useloom",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "The full-stack framework for AI agents: agent runtime, route handler, React hook, and data connectors on the AI SDK.",
   "license": "MIT",
   "author": "Thembinkosi Mkhonta",
