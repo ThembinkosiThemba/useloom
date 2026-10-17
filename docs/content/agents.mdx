@@ -261,6 +261,66 @@ for (const part of message.parts) {
 
 Always serve agents from the registry. Importing `agent.ts` directly skips the folder's `instructions.md` and `tools/`.
 
+### Generating the registry
+
+The Next.js plugin, the Vite plugin and the CLI all write the same file, and take the same options:
+
+| Plugin option | CLI flag | Default | Does |
+| --- | --- | --- | --- |
+| `agentsDir` | `--dir` | `agents` | Folder with one sub-folder per agent. |
+| `outFile` | `--out` | `.loom/agents.ts` | Registry file to write. |
+| `cwd` | | see below | Folder the other two paths are resolved from. |
+
+```ts
+withLoom(nextConfig, { agentsDir: "src/agents" }); // next.config.ts
+loom({ agentsDir: "src/agents" }); // vite.config.ts
+```
+
+```bash
+loom gen --dir src/agents
+```
+
+Each one resolves relative paths from a different folder:
+
+- `withLoom` uses the folder `next` runs in, which is your project root.
+- `loom()` uses Vite's `root`, which is your project root unless you set `root` in `vite.config.ts`.
+- `loom gen` and `loom dev` use the folder they run in. Run as a `package.json` script, that's the folder holding `package.json`.
+
+When the plugin and the CLI must produce the same registry, give them the same paths from the same folder. With `root: "app"` in `vite.config.ts` and `loom({ agentsDir: "src/agents" })`, the plugin reads `app/src/agents` and writes `app/.loom/agents.ts`, so the CLI needs `loom gen --dir app/src/agents --out app/.loom/agents.ts`. Or pass `cwd` to the plugin, `loom({ cwd: process.cwd(), agentsDir: "app/src/agents" })`, so both resolve from the project root.
+
+### Before a type-check
+
+`.loom/` isn't committed, so on a fresh clone the registry doesn't exist until something writes it. The plugins write it when the dev server or the build starts. Anything that runs earlier and imports the registry fails. The usual case is a type-check that runs before the build:
+
+```json package.json
+{
+  "scripts": {
+    "build": "tsc -b && vite build"
+  }
+}
+```
+
+This works on your machine, because the dev server already wrote `.loom/agents.ts`. In CI or on deploy, `tsc` runs first and stops:
+
+```txt
+src/routes/api/agents/$name.ts(3,24): error TS2307: Cannot find module
+'../../../../.loom/agents' or its corresponding type declarations.
+```
+
+Run `loom gen` before anything that type-checks, with the same options as the plugin:
+
+```json package.json
+{
+  "scripts": {
+    "loom:gen": "loom gen --dir src/agents",
+    "typecheck": "pnpm loom:gen && tsc -b",
+    "build": "pnpm loom:gen && tsc -b && vite build"
+  }
+}
+```
+
+The same applies to Next.js, as in `tsc --noEmit && next build`, and to a lint or test step that loads the registry. Running the build first, `vite build && tsc -b`, also works, but then a type error only shows up after a full build. `loom gen` keeps the type-check failing fast.
+
 ## Serving
 
 Each agent has a web-standard handler, `agent.fetch(request)`. `POST` streams a reply; `GET ?threadId=` returns a saved thread (`{ messages, stored }`; `stored: false` when the agent has no store).

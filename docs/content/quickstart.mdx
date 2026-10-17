@@ -202,6 +202,22 @@ export const Route = createFileRoute("/api/agents/$name")({
 
 Paths are relative to Vite's `root`. To keep agents under `src/`, use `loom({ agentsDir: "src/agents" })`. The plugin works in any Vite app, not only TanStack Start.
 
+If your build type-checks before Vite runs, as in `tsc -b && vite build`, the registry doesn't exist yet on a fresh clone, so a CI or deploy build fails with `Cannot find module '../../../../.loom/agents'`. Run `loom gen` before the type-check, with the same folder you pass as `agentsDir`:
+
+```json package.json
+{
+  "scripts": {
+    "loom:gen": "loom gen --dir src/agents",
+    "typecheck": "pnpm loom:gen && tsc -b",
+    "build": "pnpm loom:gen && tsc -b && vite build"
+  }
+}
+```
+
+Running `vite build && tsc -b` also works, since the plugin writes the registry first, but `loom gen` keeps the type-check failing fast.
+
+`loom gen` resolves its paths from the folder it runs in (your `package.json` when run as a script), while the plugin resolves them from Vite's `root`. If you set a custom `root` in `vite.config.ts`, prefix `--dir` with it, for example `loom gen --dir app/src/agents --out app/.loom/agents.ts` for `root: "app"`. See [Generating the registry](/agents#generating-the-registry) for every option.
+
 #### Any other server
 
 `createAgentHandler` serves every agent from any server that speaks `Request` and `Response`. Route `/api/agents/:name` to it, here with Hono:
