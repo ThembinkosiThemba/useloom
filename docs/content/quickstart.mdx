@@ -23,17 +23,61 @@ Set up Loom (the `useloom` npm package) in this project.
 
 ## Create a new app
 
+<Tabs syncKey="package-manager" hash={false}>
+<Tab title="pnpm">
+
+```bash
+pnpm dlx useloom@latest create my-app
+```
+
+</Tab>
+<Tab title="npm">
+
 ```bash
 npx useloom@latest create my-app
 ```
 
-It asks for a model provider (Anthropic, OpenAI, or Google), creates a Next.js app with one agent, a chat page, and the route that serves it, and installs dependencies. Then:
+</Tab>
+<Tab title="bun">
+
+```bash
+bunx useloom@latest create my-app
+```
+
+</Tab>
+</Tabs>
+
+It asks for a model provider (Anthropic, OpenAI, or Google), creates a Next.js app with one agent, a chat page, and the route that serves it, and installs dependencies with the package manager that ran it. Then:
+
+<Tabs syncKey="package-manager" hash={false}>
+<Tab title="pnpm">
+
+```bash
+cd my-app
+cp .env.example .env.local   # add your API key
+pnpm dev
+```
+
+</Tab>
+<Tab title="npm">
 
 ```bash
 cd my-app
 cp .env.example .env.local   # add your API key
 npm run dev
 ```
+
+</Tab>
+<Tab title="bun">
+
+```bash
+cd my-app
+cp .env.example .env.local   # add your API key
+bun dev
+```
+
+</Tab>
+</Tabs>
 
 Skip the prompts with `--provider openai --yes`; add `--no-install` or `--no-git` to skip those steps.
 
@@ -43,9 +87,29 @@ The rest of this page sets up the same thing by hand.
 
 ### Install
 
+<Tabs syncKey="package-manager" hash={false}>
+<Tab title="pnpm">
+
 ```bash
-npm i useloom ai @ai-sdk/react @ai-sdk/anthropic zod
+pnpm add useloom ai @ai-sdk/react @ai-sdk/anthropic zod
 ```
+
+</Tab>
+<Tab title="npm">
+
+```bash
+npm install useloom ai @ai-sdk/react @ai-sdk/anthropic zod
+```
+
+</Tab>
+<Tab title="bun">
+
+```bash
+bun add useloom ai @ai-sdk/react @ai-sdk/anthropic zod
+```
+
+</Tab>
+</Tabs>
 
 Loom does not pick a model provider for you. Install the AI SDK provider you want to use.
 
@@ -151,15 +215,62 @@ const handle = createAgentHandler(agents);
 app.all("/api/agents/:name", (c) => handle(c.req.raw, c.req.param("name")));
 ```
 
-Without the Next.js or Vite plugin, run `npx loom dev` beside your dev server and `npx loom gen` before your build.
+Without the Next.js or Vite plugin, run `loom dev` beside your dev server and `loom gen` before your build:
+
+<Tabs syncKey="package-manager" hash={false}>
+<Tab title="pnpm">
+
+```bash
+pnpm loom dev   # while developing
+pnpm loom gen   # before your build
+```
+
+</Tab>
+<Tab title="npm">
+
+```bash
+npx loom dev    # while developing
+npx loom gen    # before your build
+```
+
+</Tab>
+<Tab title="bun">
+
+```bash
+bunx loom dev   # while developing
+bunx loom gen   # before your build
+```
+
+</Tab>
+</Tabs>
 
 ### Put it on screen
 
 The quickest way is a ready-made layout. Install Streamdown, which renders the replies, and add a panel to your root layout:
 
+<Tabs syncKey="package-manager" hash={false}>
+<Tab title="pnpm">
+
 ```bash
-npm i streamdown
+pnpm add streamdown
 ```
+
+</Tab>
+<Tab title="npm">
+
+```bash
+npm install streamdown
+```
+
+</Tab>
+<Tab title="bun">
+
+```bash
+bun add streamdown
+```
+
+</Tab>
+</Tabs>
 
 ```tsx app/layout.tsx
 import { AgentPanel } from "useloom/ui";

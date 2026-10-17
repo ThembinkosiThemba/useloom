@@ -38,6 +38,8 @@ export default defineConfig({
   deployment: process.env.VERCEL
     ? vercel({ base: "/docs", site: SITE })
     : { base: "/docs", site: SITE },
+  // The "Was this page helpful?" rating goes nowhere without an analytics adapter; off until one is set up.
+  feedback: false,
   theme: {
     accent: { light: "oklch(14.5% 0 0)", dark: "oklch(96% 0 0)" },
     radius: "md",

@@ -5,9 +5,29 @@ description: Put an agent on screen with a docked panel, a floating widget, or a
 
 `useloom/ui` has three ready-made layouts. Each one is a complete chat: streaming replies, tool calls, approvals, past chats, and a message box.
 
+<Tabs syncKey="package-manager" hash={false}>
+<Tab title="pnpm">
+
 ```bash
-npm i useloom streamdown
+pnpm add useloom streamdown
 ```
+
+</Tab>
+<Tab title="npm">
+
+```bash
+npm install useloom streamdown
+```
+
+</Tab>
+<Tab title="bun">
+
+```bash
+bun add useloom streamdown
+```
+
+</Tab>
+</Tabs>
 
 Replies are rendered with [Streamdown](https://streamdown.ai), which handles Markdown that is still streaming. It is an optional dependency: install it only if you use `useloom/ui`.
 
