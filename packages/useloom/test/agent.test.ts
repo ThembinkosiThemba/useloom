@@ -2,8 +2,9 @@ import { tool as aiTool, type UIMessage } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { defineAgent, memoryStore, tool } from "../src/index";
+import { createAgentHandler, defineAgent, memoryStore, tool } from "../src/index";
 import { createRouteHandler } from "../src/next";
+import { createRouteHandler as createTanStackHandler } from "../src/tanstack";
 import { textReply, toolCall } from "./helpers";
 
 const userMessage = (text: string): UIMessage => ({
@@ -151,6 +152,38 @@ describe("createRouteHandler", () => {
     const miss = await POST(chat({ id: "t", messages: [] }), {
       params: Promise.resolve({ name: "toString" }),
     });
+    expect(miss.status).toBe(404);
+  });
+});
+
+describe("createAgentHandler", () => {
+  it("serves the named agent and 404s on unknown names", async () => {
+    const support = defineAgent({
+      model: new MockLanguageModelV4({ doStream: async () => textReply("routed") }),
+    });
+    const handle = createAgentHandler({ support });
+
+    const hit = await handle(chat({ id: "t", messages: [userMessage("hi")] }), "support");
+    expect(await hit.text()).toContain("routed");
+
+    const miss = await handle(chat({ id: "t", messages: [] }), "constructor");
+    expect(miss.status).toBe(404);
+  });
+});
+
+describe("TanStack Start createRouteHandler", () => {
+  it("serves agents from a server route's handler context", async () => {
+    const support = defineAgent({
+      model: new MockLanguageModelV4({ doStream: async () => textReply("routed") }),
+    });
+    const handlers = createTanStackHandler({ support });
+    expect(Object.keys(handlers)).toEqual(["GET", "POST", "DELETE"]);
+
+    const request = chat({ id: "t", messages: [userMessage("hi")] });
+    const hit = await handlers.POST({ request, params: { name: "support" } });
+    expect(await hit.text()).toContain("routed");
+
+    const miss = await handlers.POST({ request: chat({ id: "t", messages: [] }), params: { name: "nope" } });
     expect(miss.status).toBe(404);
   });
 });

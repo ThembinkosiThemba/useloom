@@ -1,7 +1,7 @@
 {
   "name": "useloom",
-  "version": "0.6.2",
-  "description": "The full-stack framework for AI agents: agent runtime, route handler, React hook, and data connectors on the AI SDK.",
+  "version": "0.6.3",
+  "description": "The full-stack framework for AI agents: agent runtime, route handlers for Next.js and TanStack Start, React hook, and data connectors on the AI SDK.",
   "license": "MIT",
   "author": "Thembinkosi Mkhonta",
   "homepage": "https://loom.mkhonta.com",
@@ -38,6 +38,14 @@
       "types": "./dist/next-plugin.d.mts",
       "default": "./dist/next-plugin.mjs"
     },
+    "./tanstack": {
+      "types": "./dist/tanstack.d.mts",
+      "default": "./dist/tanstack.mjs"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.mts",
+      "default": "./dist/vite.mjs"
+    },
     "./supabase": {
       "types": "./dist/supabase.d.mts",
       "default": "./dist/supabase.mjs"
@@ -59,6 +67,8 @@
     "framework",
     "llm",
     "nextjs",
+    "tanstack-start",
+    "vite",
     "react",
     "supabase",
     "chat-ui"
@@ -111,6 +121,7 @@
     "tailwindcss": "^4.3.3",
     "tsdown": "^0.23.1",
     "typescript": "^5.9.3",
+    "vite": "^8.3.4",
     "vitest": "^5.0.4",
     "zod": "^4.6.7"
   },

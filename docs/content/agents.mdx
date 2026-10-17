@@ -245,7 +245,7 @@ The server checks every file against these rules and accepts only files sent inl
 
 ## The registry
 
-Loom turns `agents/` into a registry at `.loom/agents.ts`, which imports each `agent.ts` and tool and inlines `instructions.md`. In Next.js, `withLoom` keeps it current; elsewhere, run `loom dev` while developing and `loom gen` before you build. Add `.loom/` to your `.gitignore`.
+Loom turns `agents/` into a registry at `.loom/agents.ts`, which imports each `agent.ts` and tool and inlines `instructions.md`. In Next.js, `withLoom` keeps it current; in Vite apps such as TanStack Start, the `loom()` plugin from `useloom/vite` does. Elsewhere, run `loom dev` while developing and `loom gen` before you build. Add `.loom/` to your `.gitignore`.
 
 The registry also types the client. `useAgent("suport")` is a type error, and each agent's tool calls are typed by name, input and output:
 
@@ -278,10 +278,25 @@ import { agents } from "@/.loom/agents";
 export const { GET, POST, DELETE } = createRouteHandler(agents);
 ```
 
-Anywhere else that speaks `Request` and `Response`:
+In TanStack Start, one server route does the same:
+
+```ts src/routes/api/agents/$name.ts
+import { createFileRoute } from "@tanstack/react-router";
+import { createRouteHandler } from "useloom/tanstack";
+import { agents } from "../../../../.loom/agents";
+
+export const Route = createFileRoute("/api/agents/$name")({
+  server: { handlers: createRouteHandler(agents) },
+});
+```
+
+Anywhere else that speaks `Request` and `Response`, `createAgentHandler` looks up the agent by name and answers 404 for unknown names:
 
 ```ts
+import { createAgentHandler } from "useloom";
 import { agents } from "./.loom/agents";
 
-app.post("/api/agents/:name", (c) => agents[c.req.param("name")].fetch(c.req.raw));
+const handle = createAgentHandler(agents);
+
+app.all("/api/agents/:name", (c) => handle(c.req.raw, c.req.param("name")));
 ```

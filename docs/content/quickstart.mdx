@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Create a new Loom app in one command, or add Loom to an existing Next.js app.
+description: Create a new Loom app in one command, or add Loom to an existing Next.js or TanStack Start app.
 ---
 
 ## Set up with a coding agent
@@ -11,12 +11,13 @@ Paste this into Claude Code, Cursor, or any coding agent. It points the agent at
 Set up Loom (the `useloom` npm package) in this project.
 
 1. Read https://loom.mkhonta.com/docs/llms.txt, then the docs pages you need as Markdown, starting with https://loom.mkhonta.com/docs/quickstart.md.
-2. In an empty folder, run `npx useloom@latest create my-app`. In an existing Next.js app, follow "Add Loom to an existing app" in the quickstart:
+2. In an empty folder, run `npx useloom@latest create my-app`. In an existing Next.js or TanStack Start app, follow "Add Loom to an existing app" in the quickstart:
    - install `useloom`, `ai`, `@ai-sdk/react`, `zod` and the AI SDK provider for the model I use
    - create `agents/assistant/instructions.md` and `agents/assistant/agent.ts`
-   - wrap `next.config` with `withLoom` and add the route at `app/api/agents/[name]/route.ts`
+   - Next.js: wrap `next.config` with `withLoom` and add the route at `app/api/agents/[name]/route.ts`
+   - TanStack Start: add `loom()` from `useloom/vite` to the Vite plugins and add the server route at `src/routes/api/agents/$name.ts`
    - add `.loom/` to `.gitignore`
-   - put `<AgentPanel agent="assistant" />` from `useloom/ui` in the root layout
+   - put `<AgentPanel agent="assistant" />` from `useloom/ui` in the root layout (`src/routes/__root.tsx` in TanStack Start)
 3. Use only APIs that appear in the docs. Ask me which model provider to use if it isn't clear, and tell me which API key to put in `.env.local`.
 </Prompt>
 
@@ -85,7 +86,11 @@ export default tool({
 
 ### Serve your agents
 
-Wrap your Next.js config with `withLoom`. It turns `agents/` into a registry at `.loom/agents.ts`, keeps it current while `next dev` runs, and writes it before `next build`:
+Loom turns `agents/` into a registry at `.loom/agents.ts`, then one route serves every agent from it. Add `.loom/` to your `.gitignore`; it is regenerated every time.
+
+#### Next.js
+
+Wrap your Next.js config with `withLoom`. It keeps the registry current while `next dev` runs, and writes it before `next build`:
 
 ```ts next.config.ts
 import { withLoom } from "useloom/next/plugin";
@@ -95,7 +100,7 @@ export default withLoom({
 });
 ```
 
-Then add one route that serves every agent:
+Then add the route:
 
 ```ts app/api/agents/[name]/route.ts
 import { createRouteHandler } from "useloom/next";
@@ -104,9 +109,49 @@ import { agents } from "@/.loom/agents";
 export const { GET, POST, DELETE } = createRouteHandler(agents);
 ```
 
-Add `.loom/` to your `.gitignore`; it is regenerated every time.
+#### TanStack Start
 
-Not using Next.js? Run `npx loom dev` beside your dev server, and `npx loom gen` before your build.
+Add the `loom()` Vite plugin. It keeps the registry current while `vite dev` runs, and writes it before `vite build`:
+
+```ts vite.config.ts
+import { defineConfig } from "vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { loom } from "useloom/vite";
+
+export default defineConfig({
+  plugins: [loom(), tanstackStart(), viteReact()],
+});
+```
+
+Then add a server route:
+
+```ts src/routes/api/agents/$name.ts
+import { createFileRoute } from "@tanstack/react-router";
+import { createRouteHandler } from "useloom/tanstack";
+import { agents } from "../../../../.loom/agents";
+
+export const Route = createFileRoute("/api/agents/$name")({
+  server: { handlers: createRouteHandler(agents) },
+});
+```
+
+Paths are relative to Vite's `root`. To keep agents under `src/`, use `loom({ agentsDir: "src/agents" })`. The plugin works in any Vite app, not only TanStack Start.
+
+#### Any other server
+
+`createAgentHandler` serves every agent from any server that speaks `Request` and `Response`. Route `/api/agents/:name` to it, here with Hono:
+
+```ts
+import { createAgentHandler } from "useloom";
+import { agents } from "./.loom/agents";
+
+const handle = createAgentHandler(agents);
+
+app.all("/api/agents/:name", (c) => handle(c.req.raw, c.req.param("name")));
+```
+
+Without the Next.js or Vite plugin, run `npx loom dev` beside your dev server and `npx loom gen` before your build.
 
 ### Put it on screen
 
@@ -130,6 +175,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
 }
 ```
+
+In TanStack Start, put it in the root route's component in `src/routes/__root.tsx`, beside the `<Outlet />`.
 
 There is also a floating `AgentWidget` and an `AgentInline` chat. See [Layouts](/layouts).
 

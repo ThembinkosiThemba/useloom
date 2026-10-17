@@ -1,5 +1,11 @@
 # useloom
 
+## 0.6.3
+
+### Patch Changes
+
+- Support TanStack Start and other Vite apps. `useloom/vite` adds `loom()`, a Vite plugin that keeps the agent registry current in `vite dev` and writes it before `vite build`. `useloom/tanstack` adds `createRouteHandler(agents)` for a single `/api/agents/$name` server route. `createAgentHandler(agents)` from `useloom` serves agents by name from any `Request`/`Response` server, and the Next.js route handler is now built on it.
+
 ## 0.6.2
 
 ### Patch Changes

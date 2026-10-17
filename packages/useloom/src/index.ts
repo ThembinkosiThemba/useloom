@@ -18,6 +18,8 @@ export type {
   Toolset,
 } from "./agent";
 export type { AgentName, AgentTools, AgentUIMessage, LoomAgents, ModuleTools } from "./registry";
+export { createAgentHandler } from "./handler";
+export type { AgentHandler } from "./handler";
 export { connector } from "./connector";
 export type {
   AttachmentsConfig,

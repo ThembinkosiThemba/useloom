@@ -23,7 +23,7 @@ agents/support/
 - **Approvals and usage built in.** Mark any tool `approval: true` and it waits for the user. Every reply carries its token usage, model, and timing.
 - **Conversations that stick. `sqliteStore()` saves every thread to a SQLite file, and `useAgent` restores it after a refresh or restart. Nothing to install.
 - **Your data, safely.** Connectors expose external systems as tools. The Supabase connector is allowlisted, read-only by default, and runs with the signed-in user's credentials so row level security applies.
-- **Web standards.** Every agent is a `Request → Response` handler, so it runs in Next.js, Hono, Bun, Deno, and edge runtimes.
+- **Web standards.** Every agent is a `Request → Response` handler, so it runs in Next.js, TanStack Start, Hono, Bun, Deno, and edge runtimes.
 - **Small on purpose.** Retrieval, embeddings, evals, and workflow engines stay out of the core. Build them on top with the AI SDK.
 
 ## Quick start
@@ -45,6 +45,8 @@ npm run dev
 Skip the prompts with `--provider openai --yes`; add `--no-install` or `--no-git` to skip those steps.
 
 ### Add Loom to an existing Next.js app
+
+Using TanStack Start? Follow the [quickstart](https://loom.mkhonta.com/docs/quickstart#tanstack-start): the `loom()` Vite plugin and `useloom/tanstack` replace step 3's `withLoom` and route.
 
 Install Loom, the AI SDK, and the provider you want:
 
@@ -116,7 +118,7 @@ export function SupportChat() {
 
 Set `ANTHROPIC_API_KEY` in `.env.local`, run `next dev`, and you have a working agent.
 
-Not using Next.js? Run `npx loom dev` beside your dev server and `npx loom gen` before your build, then call `agent.fetch(request)` from any route.
+Using TanStack Start or another Vite app? Add `loom()` from `useloom/vite` to your Vite plugins and serve agents with `createRouteHandler` from `useloom/tanstack`. Anywhere else, run `npx loom dev` beside your dev server and `npx loom gen` before your build, then serve agents with `createAgentHandler(agents)` from `useloom`.
 
 ## Packages
 
@@ -124,9 +126,11 @@ Loom ships as one package, `useloom`, with separate entry points. Anything you d
 
 | Import | Provides |
 | --- | --- |
-| `useloom` | `defineAgent`, `tool`, `connector`, `memoryStore` |
+| `useloom` | `defineAgent`, `tool`, `connector`, `memoryStore`, `createAgentHandler` |
 | `useloom/next` | `createRouteHandler`: one route for every agent |
 | `useloom/next/plugin` | `withLoom`: registry generation inside `next dev` and `next build` |
+| `useloom/tanstack` | `createRouteHandler`: one TanStack Start server route for every agent |
+| `useloom/vite` | `loom()`: registry generation inside `vite dev` and `vite build` |
 | `useloom/react` | `useAgent`: chat hook built on the AI SDK's `useChat` |
 | `useloom/sqlite` | `sqliteStore`: threads saved in a SQLite file |
 | `useloom/supabase` | `supabaseTools`: Supabase connector |

@@ -7,6 +7,8 @@ export default defineConfig({
     ui: "src/ui/index.ts",
     next: "src/next.ts",
     "next-plugin": "src/next-plugin.ts",
+    tanstack: "src/tanstack.ts",
+    vite: "src/vite.ts",
     supabase: "src/supabase.ts",
     sqlite: "src/sqlite.ts",
     cli: "src/cli.ts",

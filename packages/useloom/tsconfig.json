@@ -25,6 +25,12 @@
       ],
       "useloom/ui": [
         "./src/ui/index.ts"
+      ],
+      "useloom/tanstack": [
+        "./src/tanstack.ts"
+      ],
+      "useloom/vite": [
+        "./src/vite.ts"
       ]
     }
   },

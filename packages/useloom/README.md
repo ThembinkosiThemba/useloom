@@ -10,7 +10,7 @@ Create a new app:
 npx useloom@latest create my-app
 ```
 
-Or add Loom to an existing Next.js app:
+Or add Loom to an existing Next.js or TanStack Start app:
 
 ```bash
 npm i useloom ai @ai-sdk/react @ai-sdk/anthropic zod
@@ -67,15 +67,46 @@ import { useAgent } from "useloom/react";
 const { messages, sendMessage, status } = useAgent("support");
 ```
 
-Add `.loom/` to `.gitignore`. Not using Next.js? Run `npx loom dev` beside your dev server and `npx loom gen` before your build.
+Add `.loom/` to `.gitignore`.
+
+## TanStack Start
+
+```ts
+// vite.config.ts
+import { loom } from "useloom/vite";
+export default defineConfig({ plugins: [loom(), tanstackStart(), viteReact()] });
+```
+
+```ts
+// src/routes/api/agents/$name.ts
+import { createFileRoute } from "@tanstack/react-router";
+import { createRouteHandler } from "useloom/tanstack";
+import { agents } from "../../../../.loom/agents";
+
+export const Route = createFileRoute("/api/agents/$name")({
+  server: { handlers: createRouteHandler(agents) },
+});
+```
+
+## Any other server
+
+```ts
+import { createAgentHandler } from "useloom";
+const handle = createAgentHandler(agents);
+app.all("/api/agents/:name", (c) => handle(c.req.raw, c.req.param("name")));
+```
+
+Run `npx loom dev` beside your dev server and `npx loom gen` before your build.
 
 ## Entry points
 
 | Import | Provides |
 | --- | --- |
-| `useloom` | `defineAgent`, `tool`, `connector`, `memoryStore` |
+| `useloom` | `defineAgent`, `tool`, `connector`, `memoryStore`, `createAgentHandler` |
 | `useloom/next` | `createRouteHandler` |
 | `useloom/next/plugin` | `withLoom` |
+| `useloom/tanstack` | `createRouteHandler` (TanStack Start server route) |
+| `useloom/vite` | `loom()` (Vite plugin) |
 | `useloom/react` | `useAgent` |
 | `useloom/ui` | `AgentPanel`, `AgentWidget`, `AgentInline`, `AgentChat` (needs `streamdown`) |
 | `useloom/sqlite` | `sqliteStore`: threads saved in a SQLite file |
