@@ -22,7 +22,7 @@ agents/support/
 - **Any model.** Built on the [AI SDK](https://ai-sdk.dev). Every AI SDK provider works, and so does your own. Model calls never route through a service you didn't choose.
 - **Approvals and usage built in.** Mark any tool `approval: true` and it waits for the user. Every reply carries its token usage, model, and timing.
 - **Conversations that stick. `sqliteStore()` saves every thread to a SQLite file, and `useAgent` restores it after a refresh or restart. Nothing to install.
-- **Your data, safely.** Connectors expose external systems as tools. The Supabase connector is allowlisted, read-only by default, and runs with the signed-in user's credentials so row level security applies.
+- **Your data, safely.** Connectors expose external systems as tools. The Supabase connector is allowlisted, read-only by default, reads its schema from your database, and runs with the signed-in user's credentials. It refuses tables and clients that row level security would not protect.
 - **Web standards.** Every agent is a `Request → Response` handler, so it runs in Next.js, TanStack Start, Hono, Bun, Deno, and edge runtimes.
 - **Small on purpose.** Retrieval, embeddings, evals, and workflow engines stay out of the core. Build them on top with the AI SDK.
 

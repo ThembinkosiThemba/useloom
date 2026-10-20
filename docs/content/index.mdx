@@ -21,7 +21,7 @@ agents/support/
 
 - **Conventions over wiring.** Drop files into `agents/`, and each agent gets an HTTP endpoint and a client hook.
 - **Any model.** Loom is built on the AI SDK, so every AI SDK provider works, and so does a provider you write yourself.
-- **Your data, safely.** Connectors such as Supabase expose your tables to an agent as tools: read-only and allowlisted by default.
+- **Your data, safely.** Connectors such as Supabase expose your tables to an agent as tools: allowlisted, read-only by default, with the schema read from your database. Supabase tables that row level security would not protect are refused.
 - **The UI ships too.** A `useAgent` hook and a chat interface you copy into your project and style however you like.
 
 ## What Loom leaves out
