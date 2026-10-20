@@ -29,7 +29,7 @@ export type {
   Mention,
   MentionsConfig,
 } from "./composer";
-export type { Connector } from "./connector";
+export type { Connector, ConnectorOptions } from "./connector";
 export { tool } from "./tool";
 export type { Approval, ToolContext, ToolPolicy } from "./tool";
 export { memoryStore, threadTitle } from "./store";

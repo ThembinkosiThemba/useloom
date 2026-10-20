@@ -82,7 +82,27 @@ const store: Store = {
 
 ## Supabase connector
 
-`supabaseTools()` gives an agent read access to the tables you list, and optionally write access.
+`supabaseTools()` gives an agent read access to the tables you list, and optionally write access. You list the tables; Loom reads their columns, types, foreign keys and descriptions from the database, so a migration reaches the agent without editing `agent.ts`.
+
+### Set up the database
+
+Loom reads the schema through one SQL function, `loom_describe`. Add it as a migration. The SQL ships with Loom as `supabaseDescribeSQL`:
+
+```bash
+node -e 'import("useloom/supabase").then((m) => console.log(m.supabaseDescribeSQL))' > supabase/migrations/$(date +%Y%m%d%H%M%S)_loom_describe.sql
+supabase db push
+```
+
+The function returns no rows of data. It runs as the caller (`security invoker`), only looks at the `public` schema, reports only the tables and columns that caller can already read, and only signed-in users (`authenticated`) may call it.
+
+Describe tables and columns with Postgres comments, next to the schema they explain:
+
+```sql
+comment on table transactions is 'Every income, expense and transfer.';
+comment on column transactions.amount is 'Always positive; kind gives the direction.';
+```
+
+### Add it to an agent
 
 ```ts agents/support/agent.ts
 import { createServerClient } from "@supabase/ssr";
@@ -91,12 +111,14 @@ import { supabaseTools } from "useloom/supabase";
 
 export default defineAgent({
   model,
+  auth,
   connectors: [
     supabaseTools({
-      client: ({ request }) => createServerClient(url, anonKey, { cookies: cookiesFrom(request) }),
+      client: ({ request }) => createServerClient(url, publishableKey, { cookies: cookiesFrom(request) }),
+      owner: "user_id",
       tables: {
-        orders: { description: "Customer orders", columns: ["id", "status", "total", "created_at"] },
-        products: { columns: ["id", "name", "price"] },
+        orders: {},
+        products: { owner: false },
         tickets: { write: true },
       },
     }),
@@ -104,7 +126,28 @@ export default defineAgent({
 });
 ```
 
-The agent gets these tools:
+`tables: ["orders", "products"]` is shorthand when no table needs options.
+
+| Option | Default | |
+| --- | --- | --- |
+| `client` | | Builds a supabase-js client for each request, signed in as the caller. |
+| `tables` | | The only tables and views the agent can see: a list of names, or names with options (below). |
+| `owner` | | The column that holds the caller's id on every table, e.g. `"user_id"`. |
+| `ownerId` | `ctx.user.id` | The caller's id for `owner` columns. |
+| `maxRows` | `50` | Most rows a query returns. |
+| `prefix` | `supabase` | Tool name prefix. |
+| `approveWrites` | `true` | Ask the user before every insert and update. |
+
+Per table:
+
+| Option | |
+| --- | --- |
+| `description` | Shown to the model instead of the table's comment. |
+| `columns` | Only these columns, out of the ones the database reports. Hides the rest. |
+| `write` | Allow inserts and filtered updates. |
+| `owner` | This table's owner column, or `false` for a table without one. |
+
+The agent gets these tools, and the schema of every listed table in its instructions:
 
 | Tool | Available for | Does |
 | --- | --- | --- |
@@ -112,20 +155,40 @@ The agent gets these tools:
 | `supabaseInsert` | tables with `write: true` | Insert up to 20 rows, after the user approves |
 | `supabaseUpdate` | tables with `write: true` | Update rows matching at least one filter, after the user approves |
 
-The model writes these queries, so the connector is conservative:
+In production the schema is read on the first request after the server starts. In development it is read again every few seconds, so a migration shows up without a restart. A new table is still an edit to `tables`: what the agent can see is your decision, not a side effect of a migration.
 
-- **Your client, your user.** `client` runs per request. Create it with the signed-in user's session so your row level security policies apply. Loom never creates a client itself; a service-role client bypasses RLS and is only used if you pass one.
-- **Allowlisted tables.** The agent sees only the tables you name.
-- **Plain columns only.** Column names must be simple identifiers, and must be in `columns` when you set it. Relation embeds, JSON paths, and casts are refused, so a query cannot reach a table you did not list.
+### Only the caller's data
+
+Loom refuses to run, answering the request with a 500 that names every problem, when row level security would not protect the caller's rows:
+
+| Listed | Required |
+| --- | --- |
+| A table | Row level security turned on. |
+| A view | `security_invoker = true`. A view without it reads as its owner and ignores RLS. |
+| A materialized view or foreign table | Refused: neither can have RLS. Expose it through a view, or a function. |
+| The client | A publishable (anon) key with the user's session. A secret or service-role key, or a role that bypasses RLS, is refused. |
+| The session | When the agent has `auth`, the client must be signed in. |
+
+Loom checks what it can see: that RLS is on, not what your policies say. A policy such as `using (true)` still passes. `owner` adds a check that does not depend on your policies:
+
+- Every read and update is filtered to `owner = ctx.user.id`.
+- Every insert sets the owner column to the caller, and a row for another user is refused.
+- Updates cannot change the owner column.
+- A listed table without the owner column is refused unless it sets `owner: false`.
+
+### What else is enforced
+
+- **Allowlisted tables.** The agent sees only the tables you name. A foreign key to a table you did not list is not shown.
+- **Plain columns only.** Columns must be ones the database reports for that table. Relation embeds, JSON paths, and casts are refused, so a query cannot reach a table you did not list. Without `columns`, a query selects every readable column by name, never `*`.
 - **Writes need approval.** Each insert and update waits for the user to [approve](/agents#approvals) it. Pass `approveWrites: false` to turn that off.
-- **Bounded.** Queries return at most `maxRows` rows (default 50). Updates without a filter are refused.
-- **Errors go to the model.** A database or RLS error comes back as `{ error }` so the agent can explain it, instead of failing the request.
+- **Bounded.** Queries return at most `maxRows` rows. Updates without a filter are refused.
+- **Errors go to the model.** A database or RLS error from a query comes back as `{ error }` so the agent can explain it, instead of failing the request.
 
 Install `@supabase/supabase-js` (or `@supabase/ssr`) yourself; Loom does not bundle it.
 
 ## Your own connectors
 
-A connector is a named set of AI SDK tools, with optional approval defaults. Use `connector()` to package your own:
+A connector is a named set of AI SDK tools, with optional approval defaults and instructions. Use `connector()` to package your own:
 
 ```ts
 import { connector, tool } from "useloom";
@@ -139,5 +202,7 @@ export const billing = connector(
   { approval: { refundInvoice: true } }, // agents can override this in their own `approval`
 );
 ```
+
+`instructions: (ctx) => string` adds what the model should know about the connector for this request to the agent's instructions, the way the Supabase connector adds its schema. Throwing from it fails the request before the model runs.
 
 Tool names must be unique across an agent's `tools/`, `agent.ts`, and connectors. Loom throws at startup when two collide.

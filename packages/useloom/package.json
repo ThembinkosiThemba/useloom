@@ -1,6 +1,6 @@
 {
   "name": "useloom",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "The full-stack framework for AI agents: agent runtime, route handlers for Next.js and TanStack Start, React hook, and data connectors on the AI SDK.",
   "license": "MIT",
   "author": "Thembinkosi Mkhonta",
@@ -85,8 +85,8 @@
     "@supabase/supabase-js": "^2.0.0",
     "ai": "^7.0.0",
     "react": "^19.0.0",
-    "zod": "^4.0.0",
-    "streamdown": "^2.7.0"
+    "streamdown": "^2.7.0",
+    "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "@ai-sdk/react": {
@@ -107,6 +107,7 @@
   },
   "devDependencies": {
     "@ai-sdk/react": "^4.0.143",
+    "@electric-sql/pglite": "^0.5.10",
     "@supabase/supabase-js": "^2.117.3",
     "@tailwindcss/cli": "^4.3.3",
     "@testing-library/react": "^16.3.3",

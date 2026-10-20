@@ -113,7 +113,7 @@ const { messages, threads, openThread } = useAgent("support", { listThreads: tru
     icon: "database",
     label: "Your data",
     title: "Your data, with your users' permissions",
-    body: "Connectors turn a data source into tools. The Supabase connector queries with the caller's own client, so row-level security still applies. Tables are read-only unless you allow writes.",
+    body: "Connectors turn a data source into tools. The Supabase connector reads your schema from the database and queries with the caller's own client. It refuses tables row-level security would not protect, and tables are read-only unless you allow writes.",
     file: "agents/support/agent.ts",
     code: `import { supabaseTools } from "useloom/supabase";
 
@@ -122,10 +122,8 @@ defineAgent({
   connectors: [
     supabaseTools({
       client: ({ request }) => supabaseFor(request), // the caller's session
-      tables: {
-        orders: { columns: ["id", "status", "total", "created_at"] },
-        tickets: { write: true },
-      },
+      owner: "user_id", // every query is scoped to the caller
+      tables: { orders: {}, tickets: { write: true } },
     }),
   ],
 });`,

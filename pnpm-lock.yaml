@@ -69,6 +69,9 @@ importers:
       '@ai-sdk/react':
         specifier: ^4.0.143
         version: 4.0.143(react@19.3.0)(zod@4.6.7)
+      '@electric-sql/pglite':
+        specifier: ^0.5.10
+        version: 0.5.10
       '@supabase/supabase-js':
         specifier: ^2.117.3
         version: 2.117.3
@@ -682,6 +685,9 @@ packages:
   '@csstools/css-tokenizer@4.0.2':
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
+
+  '@electric-sql/pglite@0.5.10':
+    resolution: {integrity: sha512-tXc/25U3ulOkiRQuTFdwIv+JhBqtMdAF7Gvo6CfZZWtSB4+hgC4Wr2vwK5ngvvN5PJfAAEGIsfyCVy1JhCOBYw==}
 
   '@emmetio/abbreviation@2.3.3':
     resolution: {integrity: sha512-mgv58UrU3rh4YgbE/TzgLQwJ3pFsHHhCLqY20aJq+9comytTXUDNGG/SMtSeMJdkpxgXSXunBGLD8Boka3JyVA==}
@@ -6989,6 +6995,8 @@ snapshots:
       css-tree: 3.2.1
 
   '@csstools/css-tokenizer@4.0.2': {}
+
+  '@electric-sql/pglite@0.5.10': {}
 
   '@emmetio/abbreviation@2.3.3':
     dependencies:

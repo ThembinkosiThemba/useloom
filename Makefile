@@ -93,7 +93,7 @@ publish: guard-clean ## Publish the current version to npm, tag it, and push
 	  (cd $(PKG_DIR) && npm publish --access public); \
 	  git tag "$(PKG)@$$v"; \
 	  git push && git push origin "$(PKG)@$$v"; \
-	  echo "Released $(PKG)@$$v"
+	  echo "Released $(PKG)@$$v. The Release workflow creates the GitHub release from CHANGELOG.md."
 
 guard-clean:
 	@test -z "$$(git status --porcelain)" || { echo "Commit or stash your changes first."; git status --short; exit 1; }

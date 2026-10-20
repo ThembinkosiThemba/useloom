@@ -302,6 +302,16 @@ export function defineAgent<const TOOLS extends ToolSet = {}>(input: AgentConfig
         uiMessages = [...uiMessages.slice(0, -1).map((m) => (store ? m : stripServerFields(m))), prepared];
       }
 
+      const denied = await deniedTools(config, allTools, context);
+      // A connector that cannot run safely (e.g. a table without row level security) fails the request here.
+      let notes: string[];
+      try {
+        notes = await connectorInstructions(config, context, denied);
+      } catch (e) {
+        console.error(e);
+        return error(500, e instanceof Error ? e.message : "A connector failed to start");
+      }
+
       const startedAt = Date.now();
       // After an approval the reply continues the last assistant message: carry its totals forward.
       const last = uiMessages.at(-1);
@@ -312,7 +322,8 @@ export function defineAgent<const TOOLS extends ToolSet = {}>(input: AgentConfig
         options: {
           context,
           client: clientContext(body.context),
-          denied: await deniedTools(config, allTools, context),
+          denied,
+          notes,
         },
         abortSignal: request.signal,
         convertDataPart,
@@ -484,7 +495,16 @@ function collectTools(config: AgentConfig): ToolSet {
 }
 
 /** What each request hands the agent: the tool context, the browser's hints, and the tools this caller may not use. */
-type CallOptions = { context: ToolContext; client: ClientContext; denied: string[] };
+type CallOptions = { context: ToolContext; client: ClientContext; denied: string[]; notes: string[] };
+
+/** Each connector's instructions for this request, skipping connectors whose tools are all denied. */
+async function connectorInstructions(config: AgentConfig, context: ToolContext, denied: string[]): Promise<string[]> {
+  const used = (config.connectors ?? []).filter(
+    (c) => c.instructions && Object.keys(c.tools).some((name) => !denied.includes(name)),
+  );
+  const notes = await Promise.all(used.map((c) => c.instructions!(context)));
+  return notes.filter((n): n is string => Boolean(n));
+}
 
 /**
  * The AI SDK agent behind a Loom agent. Built once; the caller reaches it per request as call
@@ -523,10 +543,11 @@ function createRunner(config: AgentConfig, agentTools: ToolSet): ToolLoopAgent<C
         ? Object.fromEntries(Object.entries(tools).filter(([name]) => !options.denied.includes(name)))
         : tools;
       const extra = await config.context?.({ ...options.context, client: options.client });
+      const instructions = [config.instructions, ...options.notes, extra].filter(Boolean).join("\n\n");
       return {
         ...call,
         tools: allowed,
-        ...(extra && { instructions: config.instructions ? `${config.instructions}\n\n${extra}` : extra }),
+        ...(instructions && { instructions }),
         toolsContext: Object.fromEntries(
           names.map((name) => [name, name === LOAD_TOOLS ? { ...options.context, denied: options.denied } : options.context]),
         ),

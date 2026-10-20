@@ -1,5 +1,33 @@
 # useloom
 
+## 0.6.4
+
+### Patch Changes
+
+- The Supabase connector reads your schema from the database and only runs when row level security protects the caller's rows.
+  
+  **Schema from the database.** List the tables; Loom reads their columns, types, foreign keys and descriptions (`COMMENT ON TABLE` / `COMMENT ON COLUMN`) and gives them to the model in the agent's instructions. A migration that adds or changes a column reaches the agent without editing `agent.ts`. The schema is read once per server start in production, and every few seconds in development. Per table, `description` and `columns` are still available, to override a comment or hide columns.
+  
+  **Strict access to the caller's data.** `supabaseTools` refuses to run, and the request answers 500 naming every problem, when:
+  
+  - a listed table has row level security turned off
+  - a listed view does not have `security_invoker = true` (a view without it ignores RLS)
+  - a listed table is a materialized view or foreign table, which cannot have RLS
+  - the client uses a secret or service-role key, or its role bypasses RLS
+  - the agent has `auth` but the client is not signed in
+  
+  **Owner columns.** `owner: "user_id"` (for every table, or per table, with `owner: false` to opt out) filters every read and update to the caller and sets the column on every insert, on top of your RLS policies. A row for another user is refused, and updates cannot change the owner.
+  
+  **Connector instructions.** `connector(name, tools, { instructions })` adds per-request text to the agent's instructions. Throwing from it fails the request before the model runs.
+  
+  **Upgrading (breaking for Supabase users).**
+  
+  1. Add the `loom_describe` function as a migration. The SQL is exported as `supabaseDescribeSQL` from `useloom/supabase`:
+     `node -e 'import("useloom/supabase").then((m) => console.log(m.supabaseDescribeSQL))' > supabase/migrations/<timestamp>_loom_describe.sql`
+  2. Turn on RLS for every listed table, and set `security_invoker = true` on every listed view.
+  3. Remove `columns` lists that only described the schema, and move descriptions into `COMMENT ON` statements if you like.
+  4. Pass a client made with the publishable (anon) key and the user's session.
+
 ## 0.6.3
 
 ### Patch Changes
