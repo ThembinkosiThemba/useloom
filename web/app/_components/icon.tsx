@@ -3,7 +3,6 @@
 const ICONS = [
   "account_tree",
   "arrow_forward",
-  "auto_awesome",
   "bolt",
   "check",
   "check_circle",

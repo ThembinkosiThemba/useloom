@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { AgentTrigger } from "useloom/ui";
-import { Icon } from "./icon";
-import { Logo } from "./logo";
+import { LoomMark, Logo } from "./logo";
 import { ThemeSwitcher } from "./theme";
 
 const LINKS = [
@@ -34,7 +33,7 @@ export function SiteHeader() {
             Docs
           </a>
           <ThemeSwitcher className="hidden sm:inline-flex" />
-          <AgentTrigger agent="ask" className="loom-nav-trigger" icon={<Icon name="auto_awesome" size={16} />}>
+          <AgentTrigger agent="ask" className="loom-nav-trigger" icon={<LoomMark size={16} />}>
             Ask Loom
           </AgentTrigger>
         </div>

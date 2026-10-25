@@ -6,6 +6,7 @@ import { CopyPrompt } from "./_components/copy-prompt";
 import { FeatureExamples } from "./_components/feature-examples";
 import { Highlight } from "./_components/highlight";
 import { HeroTerminal } from "./_components/hero-terminal";
+import { LoomMark } from "./_components/logo";
 import { Icon, type IconName } from "./_components/icon";
 import { SiteFooter } from "./_components/site-footer";
 import { SiteHeader } from "./_components/site-header";
@@ -70,14 +71,6 @@ export default function Home() {
         <section className="relative overflow-hidden">
           <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-0" />
           <div className="relative mx-auto max-w-6xl px-4 pt-20 pb-20 text-center sm:px-6 sm:pt-28">
-            <a
-              href="/ui"
-              className="mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs text-muted transition-colors hover:text-foreground"
-            >
-              <Icon name="auto_awesome" size={16} />
-              New: panel, widget and inline layouts
-              <Icon name="chevron_right" size={16} />
-            </a>
             <h1 className="display mx-auto max-w-4xl text-5xl font-semibold sm:text-7xl">
               A fully capable agent in one command.
             </h1>
@@ -193,7 +186,7 @@ export default function Home() {
                 body="Ask Loom answers from the docs, with code. It's a Loom agent in a panel, the same one you'd put in your product: / for commands, @ to point at a docs page, and it asks before drafting an issue."
               />
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <AgentTrigger agent="ask" className="loom-hero-trigger" icon={<Icon name="auto_awesome" size={18} />}>
+                <AgentTrigger agent="ask" className="loom-hero-trigger" icon={<LoomMark size={18} />}>
                   Ask Loom
                 </AgentTrigger>
                 <span className="text-sm text-muted">
