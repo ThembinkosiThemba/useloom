@@ -94,6 +94,7 @@ describe("defineAgent", () => {
         const id = req.headers.get("x-user");
         return id ? { id } : null;
       },
+      owner: (user) => String(user.id),
     });
 
     const res = await agent.fetch(

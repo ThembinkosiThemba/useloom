@@ -29,7 +29,12 @@ const status = tool({
   inputSchema: z.object({ id: z.string() }),
   execute: async () => ({ status: "shipped" as const }),
 });
-const agent = defineAgent({ model, auth: () => ({ id: "u1", role: "admin" }), tools: { status } });
+const agent = defineAgent({
+  model,
+  auth: () => ({ userId: "u1", workspaceId: "w1", role: "admin" }),
+  state: () => ({ runId: "r1" }),
+  tools: { status },
+});
 const refunds = {
   MAX: 500,
   refundOrder: tool({ description: "Refund", inputSchema: z.object({ id: z.string() }), execute: async () => ({ ok: true }) }),

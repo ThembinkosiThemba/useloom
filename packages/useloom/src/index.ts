@@ -5,16 +5,24 @@ export type {
   AgentConfig,
   AgentFolder,
   AgentModel,
-  AgentUser,
   AuthHook,
   Caller,
   ClientContext,
+  EndEvent,
   LoomMessageMetadata,
+  LoomState,
   LoomUIMessage,
   LoomUser,
+  ModelOption,
   Register,
   RequestContext,
+  RunInput,
+  RunResult,
+  StateHook,
+  StepEndEvent,
+  ToolEndEvent,
   ToolFile,
+  ToolStartEvent,
   Toolset,
 } from "./agent";
 export type { AgentName, AgentTools, AgentUIMessage, LoomAgents, ModuleTools } from "./registry";
@@ -31,6 +39,6 @@ export type {
 } from "./composer";
 export type { Connector, ConnectorOptions } from "./connector";
 export { tool } from "./tool";
-export type { Approval, ToolContext, ToolPolicy } from "./tool";
+export type { Approval, CallerContext, ToolContext, ToolPolicy } from "./tool";
 export { memoryStore, threadTitle } from "./store";
 export type { ListThreadsOptions, Store, ThreadSummary } from "./store";

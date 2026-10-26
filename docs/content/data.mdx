@@ -52,7 +52,7 @@ defineAgent({ model, store: memoryStore() });
 
 ### Loading threads
 
-With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread, and `useAgent` calls it for you. When the agent has an `auth` hook, threads are scoped to the signed-in user. Without `auth`, the thread id is what keeps a conversation private, so Loom generates 128-bit random ids. Thread ids are letters, numbers, `-` and `_`.
+With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread, and `useAgent` calls it for you. When the agent has an `auth` hook, threads are kept under the caller's [`owner`](/auth#whose-threads-are-whose) key, so callers only reach their own. Without `auth`, the thread id is what keeps a conversation private, so Loom generates 128-bit random ids. Thread ids are letters, numbers, `-` and `_`.
 
 ### Listing and deleting threads
 
@@ -61,11 +61,11 @@ With a store, `GET /api/agents/<name>?threadId=<id>` returns a saved thread, and
 | `GET ?threads` | The caller's threads, newest first: `{ threads: [{ id, title, updatedAt }] }`. Takes `limit` (default 50, at most 100) and `before` (a timestamp, to page). |
 | `DELETE ?threadId=<id>` | Deletes one of the caller's threads. |
 
-Listing needs `auth` on the agent: without it, a thread id is the only secret, so the server never lists threads and answers `{ threads: null }`. `useAgent({ listThreads: true })` then lists the threads this browser started instead. The title is the thread's first user message, shortened.
+Listing needs `auth` on the agent, and lists the threads under the caller's `owner` key. Without `auth`, a thread id is the only secret, so the server never lists threads and answers `{ threads: null }`. `useAgent({ listThreads: true })` then lists the threads this browser started instead. The title is the thread's first user message, shortened.
 
 ### Your own store
 
-A store is four functions. Keys are opaque strings Loom builds (`<user id>/<thread id>` with `auth`).
+A store is four functions. Loom builds the keys: `<owner>/<thread id>` with `auth`, where `<owner>` is what your [`owner`](/auth#whose-threads-are-whose) function returned, and the thread id alone without it.
 
 ```ts
 import type { Store } from "useloom";
@@ -78,7 +78,57 @@ const store: Store = {
 };
 ```
 
-`list` must leave out keys that have another `/` after the prefix: those belong to a user whose id starts with the same characters.
+`list` gets `<owner>/` as its prefix. It must match the prefix literally (escape `%` and `_` if you use SQL `LIKE`) and leave out keys that have another `/` after it: those belong to an owner whose key starts with the same characters.
+
+Messages are AI SDK UI messages (`{ id, role, parts, metadata }`), saved as the whole thread each time. Store them as JSON.
+
+### A store over your own table
+
+Threads can live in a table your app already has. Split the key back into its owner and thread id, and keep both in their own columns, so your app can query them too. Here with Postgres, for an agent whose `owner` is `` `${workspaceId}:${userId}` ``:
+
+```ts lib/thread-store.ts
+import { threadTitle, type Store } from "useloom";
+import { sql } from "@/lib/db";
+
+/** "<owner>/<thread id>": the owner may contain "/", the thread id never does. */
+const split = (key: string) => {
+  const at = key.lastIndexOf("/");
+  return { owner: key.slice(0, at), threadId: key.slice(at + 1) };
+};
+
+export const threadStore: Store = {
+  async load(key) {
+    const { owner, threadId } = split(key);
+    const [row] = await sql`select messages from thread_messages where owner = ${owner} and thread_id = ${threadId}`;
+    return row?.messages ?? null;
+  },
+  async save(key, messages) {
+    const { owner, threadId } = split(key);
+    await sql`
+      insert into thread_messages (owner, thread_id, messages, title, updated_at)
+      values (${owner}, ${threadId}, ${sql.json(messages)}, ${threadTitle(messages)}, now())
+      on conflict (owner, thread_id) do update
+        set messages = excluded.messages, title = excluded.title, updated_at = excluded.updated_at`;
+  },
+  async list(prefix, { limit = 50, before } = {}) {
+    const owner = prefix.slice(0, -1); // the prefix is "<owner>/"
+    const rows = await sql`
+      select thread_id as id, title, extract(epoch from updated_at) * 1000 as "updatedAt"
+      from thread_messages
+      where owner = ${owner} and updated_at < to_timestamp(${(before ?? Date.now() + 1) / 1000})
+      order by updated_at desc limit ${limit}`;
+    return rows.map((r) => ({ ...r, updatedAt: Number(r.updatedAt) }));
+  },
+  async delete(key) {
+    const { owner, threadId } = split(key);
+    await sql`delete from thread_messages where owner = ${owner} and thread_id = ${threadId}`;
+  },
+};
+```
+
+Matching on the owner column exactly, as `list` does here, covers the prefix rule by itself.
+
+Threads saved before you used Loom open in Loom if they are stored as AI SDK UI messages under the same owner and thread id. Older formats need converting once, or starting fresh.
 
 ## Supabase connector
 
@@ -106,16 +156,26 @@ comment on column transactions.amount is 'Always positive; kind gives the direct
 
 ```ts agents/support/agent.ts
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { defineAgent } from "useloom";
 import { supabaseTools } from "useloom/supabase";
 
 export default defineAgent({
   model,
-  auth,
+  // Verifies the session and passes its access token down. See /auth#recipes.
+  auth: async (request) => {
+    const supabase = createServerClient(url, publishableKey, { cookies: cookiesFrom(request) });
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return null;
+    const { data } = await supabase.auth.getClaims(session.access_token);
+    return data ? { userId: data.claims.sub, accessToken: session.access_token } : null;
+  },
   connectors: [
     supabaseTools({
-      client: ({ request }) => createServerClient(url, publishableKey, { cookies: cookiesFrom(request) }),
+      // A client signed in as the caller, so your RLS policies apply.
+      client: ({ user }) => createClient(url, publishableKey, { accessToken: async () => user.accessToken }),
       owner: "user_id",
+      ownerId: ({ user }) => user.userId,
       tables: {
         orders: {},
         products: { owner: false },
@@ -130,10 +190,10 @@ export default defineAgent({
 
 | Option | Default | |
 | --- | --- | --- |
-| `client` | | Builds a supabase-js client for each request, signed in as the caller. |
+| `client` | | Builds a supabase-js client for each request, signed in as the caller. Gets the caller's context: build it from what `auth` returned, such as their access token. |
 | `tables` | | The only tables and views the agent can see: a list of names, or names with options (below). |
 | `owner` | | The column that holds the caller's id on every table, e.g. `"user_id"`. |
-| `ownerId` | `ctx.user.id` | The caller's id for `owner` columns. |
+| `ownerId` | | The caller's value for `owner` columns, from what `auth` returned, e.g. `({ user }) => user.userId`. Required with any owner column. |
 | `maxRows` | `50` | Most rows a query returns. |
 | `prefix` | `supabase` | Tool name prefix. |
 | `approveWrites` | `true` | Ask the user before every insert and update. |
@@ -171,7 +231,7 @@ Loom refuses to run, answering the request with a 500 that names every problem, 
 
 Loom checks what it can see: that RLS is on, not what your policies say. A policy such as `using (true)` still passes. `owner` adds a check that does not depend on your policies:
 
-- Every read and update is filtered to `owner = ctx.user.id`.
+- Every read and update is filtered to `owner = ownerId(ctx)`.
 - Every insert sets the owner column to the caller, and a row for another user is refused.
 - Updates cannot change the owner column.
 - A listed table without the owner column is refused unless it sets `owner: false`.

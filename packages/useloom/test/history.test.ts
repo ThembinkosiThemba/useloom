@@ -23,6 +23,7 @@ function refundAgent() {
     model: replyWith("Refund issued.", { tool: "refund", input: { orderId: "42" } }),
     store,
     auth: (req) => ({ id: req.headers.get("x-user") ?? "anon" }),
+    owner: (user) => String(user.id),
     tools: {
       refund: tool({ description: "Refund an order", inputSchema: z.object({ orderId: z.string() }), execute: run }),
     },
@@ -35,7 +36,7 @@ function refundAgent() {
 describe("server-owned history", () => {
   it("builds the thread from the store, not from history the client sends", async () => {
     const store = memoryStore();
-    const agent = defineAgent({ model: replyWith("Hi!"), store, auth: () => ({ id: "ada" }) });
+    const agent = defineAgent({ model: replyWith("Hi!"), store, auth: () => ({ id: "ada" }), owner: (user) => String(user.id) });
 
     await (await post(agent, { id: "t", message: text("u1", "user", "Hello") })).text();
 

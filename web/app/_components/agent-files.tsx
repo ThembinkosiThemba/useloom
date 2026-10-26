@@ -33,6 +33,7 @@ export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
   auth: (request) => getUser(request), // your app's session, typed in every tool
   store: sqliteStore(),                // conversations survive restarts
+  owner: (user) => user.id,            // whose threads are whose
   context: ({ user }) => \`The customer is on the \${user.plan} plan.\`,
   toolsets: {
     billing: { description: "Refunds and invoices" }, // tools/billing/, loaded when needed

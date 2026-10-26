@@ -113,6 +113,7 @@ describe("thread endpoints", () => {
         const id = req.headers.get("x-user");
         return id ? { id } : null;
       },
+      owner: (user) => String(user.id),
     });
   const as = (user: string, url: string, method = "GET") =>
     new Request(`http://x/${url}`, { method, headers: { "x-user": user } });

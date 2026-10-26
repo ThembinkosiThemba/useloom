@@ -38,8 +38,17 @@ const SERVER_THREAD_ID = "loom-server-render";
 export type ThreadUsage = Required<Pick<NonNullable<LoomMessageMetadata["usage"]>, "inputTokens" | "outputTokens" | "totalTokens">>;
 
 export interface UseAgentOptions {
-  /** Endpoint for the agent. Defaults to `/api/agents/<name>`. */
+  /**
+   * Endpoint for the agent. Defaults to `/api/agents/<name>`. Put your own scope in the path, e.g.
+   * `/api/w/${workspaceId}/agents/support`, for your `auth` to read and check. The thread this
+   * browser remembers is kept per endpoint, so each workspace resumes its own conversation.
+   */
   api?: string;
+  /**
+   * Headers sent with every request to the agent, e.g. `{ "x-workspace": id }`, for your `auth`
+   * to read and check. Cookies are sent as usual. Never trust them for access without checking.
+   */
+  headers?: Record<string, string>;
   /**
    * Use this thread. When omitted, Loom remembers the thread per agent in localStorage,
    * so a page refresh resumes the same conversation.
@@ -88,21 +97,29 @@ export function useAgent<const Name extends AgentName>(name: Name, options: UseA
 function useAgentChat(name: string, options: UseAgentOptions) {
   const api = options.api ?? `/api/agents/${encodeURIComponent(name)}`;
   const persist = options.persist !== false && options.threadId === undefined;
-  const storageKey = `loom:thread:${name}`;
-  const threadsKey = `loom:threads:${name}`;
+  // Remembered per endpoint: a custom `api` usually carries a scope (a workspace), and each scope
+  // has its own threads.
+  const scope = options.api === undefined ? name : options.api;
+  const storageKey = `loom:thread:${scope}`;
+  const threadsKey = `loom:threads:${scope}`;
   const listing = options.listThreads === true;
+  // Read when each request is sent, so the latest headers go with it.
+  const headersRef = useRef(options.headers);
+  headersRef.current = options.headers;
 
   // No randomness on the server: prerendering (e.g. Next's cacheComponents) rejects it. The id is
   // never rendered, so the browser creating its own on first render causes no hydration mismatch.
-  const [ownThreadId, setOwnThreadId] = useState(() =>
-    typeof window === "undefined"
-      ? SERVER_THREAD_ID
-      : ((persist ? readStorage(storageKey) : undefined) ?? createThreadId()),
-  );
+  const initialThreadId = (key: string) =>
+    typeof window === "undefined" ? SERVER_THREAD_ID : ((persist ? readStorage(key) : undefined) ?? createThreadId());
+  const [own, setOwn] = useState(() => ({ key: storageKey, id: initialThreadId(storageKey) }));
+  // The endpoint changed (another workspace): pick up the thread remembered for it.
+  if (own.key !== storageKey) setOwn({ key: storageKey, id: initialThreadId(storageKey) });
+  const ownThreadId = own.key === storageKey ? own.id : SERVER_THREAD_ID;
+  const setOwnThreadId = useCallback((id: string) => setOwn({ key: storageKey, id }), [storageKey]);
   const threadId = options.threadId ?? ownThreadId;
 
   useEffect(() => {
-    if (persist) writeStorage(storageKey, ownThreadId);
+    if (persist && ownThreadId !== SERVER_THREAD_ID) writeStorage(storageKey, ownThreadId);
   }, [persist, storageKey, ownThreadId]);
 
   // When the agent stores threads, the server owns the history: send only the newest message.
@@ -115,6 +132,7 @@ function useAgentChat(name: string, options: UseAgentOptions) {
     () =>
       new DefaultChatTransport<LoomUIMessage>({
         api,
+        headers: () => headersRef.current ?? {},
         prepareSendMessagesRequest: ({ id, messages, body, trigger, messageId }) => {
           const extra = context.current ? { context: context.current } : {};
           return {
@@ -142,7 +160,7 @@ function useAgentChat(name: string, options: UseAgentOptions) {
   useEffect(() => {
     let cancelled = false;
     setIsLoadingHistory(true);
-    loadThread(api, threadId)
+    loadThread(api, threadId, headersRef.current)
       .then((thread) => {
         if (cancelled) return;
         stored.current = thread.stored;
@@ -158,14 +176,14 @@ function useAgentChat(name: string, options: UseAgentOptions) {
     };
   }, [api, threadId, setMessages]);
 
-  const newThread = useCallback(() => setOwnThreadId(createThreadId()), []);
+  const newThread = useCallback(() => setOwnThreadId(createThreadId()), [setOwnThreadId]);
   /** Switches to a past thread. Has no effect when `threadId` is passed in as an option. */
-  const openThread = useCallback((id: string) => setOwnThreadId(id), []);
+  const openThread = useCallback((id: string) => setOwnThreadId(id), [setOwnThreadId]);
 
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const refreshThreads = useCallback(async () => {
     if (!listing) return;
-    const listed = await fetchThreads(api);
+    const listed = await fetchThreads(api, headersRef.current);
     setThreads(listed ?? readThreads(threadsKey));
   }, [api, listing, threadsKey]);
   useEffect(() => {
@@ -184,12 +202,15 @@ function useAgentChat(name: string, options: UseAgentOptions) {
 
   const deleteThread = useCallback(
     async (id: string) => {
-      await fetch(withQuery(api, `threadId=${encodeURIComponent(id)}`), { method: "DELETE" }).catch(() => undefined);
+      await fetch(withQuery(api, `threadId=${encodeURIComponent(id)}`), {
+        method: "DELETE",
+        headers: headersRef.current,
+      }).catch(() => undefined);
       forgetThread(threadsKey, id);
       if (id === ownThreadId) setOwnThreadId(createThreadId());
       await refreshThreads();
     },
-    [api, threadsKey, ownThreadId, refreshThreads],
+    [api, threadsKey, ownThreadId, setOwnThreadId, refreshThreads],
   );
 
   const approve = useCallback(
@@ -205,7 +226,7 @@ function useAgentChat(name: string, options: UseAgentOptions) {
   useEffect(() => {
     if (!options.composer) return;
     let cancelled = false;
-    fetch(withQuery(api, "config"))
+    fetch(withQuery(api, "config"), { headers: headersRef.current })
       .then((res) => (res.ok ? (res.json() as Promise<ComposerConfig>) : null))
       // An older server (or another endpoint) may answer with something else: show only the basics then.
       .then((config) => !cancelled && setComposer(config && Array.isArray(config.commands) ? config : null))
@@ -218,7 +239,9 @@ function useAgentChat(name: string, options: UseAgentOptions) {
   const searchMentions = useCallback(
     async (query: string): Promise<Mention[]> => {
       try {
-        const res = await fetch(withQuery(api, `mentions=${encodeURIComponent(query)}&threadId=${encodeURIComponent(threadId)}`));
+        const res = await fetch(withQuery(api, `mentions=${encodeURIComponent(query)}&threadId=${encodeURIComponent(threadId)}`), {
+          headers: headersRef.current,
+        });
         if (!res.ok) return [];
         const body = (await res.json()) as { mentions?: Mention[] };
         return Array.isArray(body.mentions) ? body.mentions : [];
@@ -234,7 +257,7 @@ function useAgentChat(name: string, options: UseAgentOptions) {
     async (audio: Blob): Promise<string> => {
       const res = await fetch(withQuery(api, "transcribe"), {
         method: "POST",
-        headers: { "content-type": audio.type || "application/octet-stream" },
+        headers: { ...headersRef.current, "content-type": audio.type || "application/octet-stream" },
         body: audio,
       });
       if (!res.ok) throw new Error(`Transcription failed (${res.status})`);
@@ -317,9 +340,10 @@ export function sumUsage(messages: LoomUIMessage[]): ThreadUsage {
 export async function loadThread(
   api: string,
   threadId: string,
+  headers?: Record<string, string>,
 ): Promise<{ messages: LoomUIMessage[]; stored: boolean }> {
   try {
-    const res = await fetch(withQuery(api, `threadId=${encodeURIComponent(threadId)}`));
+    const res = await fetch(withQuery(api, `threadId=${encodeURIComponent(threadId)}`), { headers });
     if (!res.ok) return { messages: [], stored: false };
     const body = (await res.json()) as { messages?: LoomUIMessage[]; stored?: boolean };
     return { messages: Array.isArray(body.messages) ? body.messages : [], stored: body.stored !== false };
@@ -329,9 +353,9 @@ export async function loadThread(
 }
 
 /** The caller's threads from the server, or null when it cannot list them (no store or no auth). */
-async function fetchThreads(api: string): Promise<ThreadSummary[] | null> {
+async function fetchThreads(api: string, headers?: Record<string, string>): Promise<ThreadSummary[] | null> {
   try {
-    const res = await fetch(withQuery(api, "threads"));
+    const res = await fetch(withQuery(api, "threads"), { headers });
     if (!res.ok) return null;
     const body = (await res.json()) as { threads?: ThreadSummary[] };
     return Array.isArray(body.threads) ? body.threads : null;

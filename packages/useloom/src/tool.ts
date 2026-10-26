@@ -1,15 +1,22 @@
 import { tool as aiTool, type Tool, type ToolExecutionOptions } from "ai";
-import type { Access, Caller } from "./agent";
+import type { Access, Caller, LoomState } from "./agent";
 
-/** What a tool knows about the request it runs in. Tools receive it as `context`. */
-export type ToolContext<User = Caller> = {
+/** Who is calling and in which thread: what `auth` returned, before the agent's `state` runs. */
+export type CallerContext<User = Caller> = {
   /**
-   * The caller from the agent's `auth` hook, typed by your registered user (see `Register`).
+   * What the agent's `auth` hook returned, typed by your registered user (see `Register`).
    * `null` only when no user type is registered and the agent has no `auth`.
    */
   user: User;
   threadId: string;
-  request: Request;
+  /** The HTTP request. Absent in `agent.run()` unless the caller passes one. */
+  request?: Request;
+};
+
+/** What a tool knows about the request it runs in. Tools receive it as `context`. */
+export type ToolContext<User = Caller> = CallerContext<User> & {
+  /** What the agent's `state` hook returned for this request (see `Register`). `{}` without one. */
+  state: LoomState;
 };
 
 /**

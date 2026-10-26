@@ -7,10 +7,13 @@ import {
   jsonSchema,
   tool as aiTool,
   validateUIMessages,
+  type GenerateTextOnStepEndCallback,
   type ModelMessage,
   type LanguageModel,
   type LanguageModelUsage,
   type ToolApprovalConfiguration,
+  type ToolExecutionEndEvent,
+  type ToolExecutionStartEvent,
   type ToolSet,
   type TranscriptionModel,
   type UIMessage,
@@ -31,43 +34,47 @@ import {
 import type { Connector } from "./connector";
 import { LOAD_TOOLS, toolNameFromPath } from "./names";
 import type { Store } from "./store";
-import { toolPolicy, type Approval, type ToolContext } from "./tool";
+import { toolPolicy, type Approval, type CallerContext, type ToolContext } from "./tool";
 
 /** Any AI SDK language model instance. Strings are rejected: Loom never routes them implicitly. */
 export type AgentModel = Exclude<LanguageModel, string>;
 
-export interface AgentUser {
-  id: string;
-}
-
 /**
- * Declare your app's user type once; `auth`, `access` and every tool's `context.user` then use it:
+ * Declare your app's types once; `auth`, `state`, `access` and every tool's `context` then use them:
  *
  *   declare module "useloom" {
  *     interface Register {
- *       user: { id: string; role: "admin" | "member" };
+ *       // What `auth` returns: whatever your tools need to know about the caller.
+ *       user: { userId: string; workspaceId: string; role: "admin" | "member" };
+ *       // What `state` returns for each reply, e.g. a run id.
+ *       state: { runId: string };
  *     }
  *   }
  *
- * With a registered user, every agent must have `auth`, so `context.user` is never null.
+ * With a registered user, every agent must have `auth`, so `context.user` is never null. With a
+ * registered state, every agent must have `state`.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Register {}
 
-/** The user `auth` returns: the registered type, or `{ id: string }`. */
-export type LoomUser = Register extends { user: infer U extends AgentUser } ? U : AgentUser;
+/** What `auth` returns: your registered type, or any object. Loom reads nothing from it. */
+export type LoomUser = Register extends { user: infer U extends object } ? U : Record<string, unknown>;
 
 /** The caller as tools see it. `null` only when no user type is registered and the agent has no `auth`. */
-export type Caller = Register extends { user: AgentUser } ? LoomUser : LoomUser | null;
+export type Caller = Register extends { user: object } ? LoomUser : LoomUser | null;
+
+/** What `state` returns for a reply: your registered type, or any object. */
+export type LoomState = Register extends { state: infer S extends object } ? S : Record<string, unknown>;
 
 /**
- * Reads the caller from your app's own session (cookie, JWT, API key). Return the user, or `null`
- * to answer 401. Throw a `Response` to answer with it instead, e.g. a 403.
+ * Reads the caller from your app's own session (cookie, JWT, API key) and returns whatever your
+ * tools need to know about them. Return `null` to answer 401. Throw a `Response` to answer with it
+ * instead, e.g. a 403.
  */
 export type AuthHook = (request: Request) => LoomUser | null | undefined | Promise<LoomUser | null | undefined>;
 
 /** Whether this caller may use a tool. A tool it may not use is removed before the model sees it. */
-export type Access = (user: Caller, ctx: ToolContext) => boolean | Promise<boolean>;
+export type Access = (user: Caller, ctx: CallerContext) => boolean | Promise<boolean>;
 
 /** Sent with every assistant message, and saved with it when the agent has a store. */
 export interface LoomMessageMetadata {
@@ -105,8 +112,33 @@ export interface Toolset {
   tools?: string[];
 }
 
+/** A model, or a function that picks one for each reply, e.g. the model the user chose. */
+export type ModelOption = AgentModel | ((ctx: ToolContext) => AgentModel | Promise<AgentModel>);
+
+/** Runs once per reply, after the request is accepted. What it returns is `context.state`. */
+export type StateHook = (ctx: CallerContext) => LoomState | Promise<LoomState>;
+
+/** A finished model step: its text, tool calls and results, usage and finish reason. */
+export type StepEndEvent = Parameters<GenerateTextOnStepEndCallback<ToolSet>>[0];
+/** A tool call about to run. */
+export type ToolStartEvent = Omit<ToolExecutionStartEvent, "toolContext">;
+/** A tool call that ran: `toolOutput` holds its result or error, `toolExecutionMs` how long it took. */
+export type ToolEndEvent = Omit<ToolExecutionEndEvent, "toolContext">;
+
+/** How a reply ended. `onEnd` gets it once for every reply whose `state` ran. */
+export interface EndEvent {
+  /** `failed` sets `error`. `aborted`: the request was cancelled, e.g. the browser went away. */
+  status: "completed" | "failed" | "aborted";
+  error?: unknown;
+  /** The reply. Absent when the reply failed before the model answered. */
+  message?: LoomUIMessage;
+  /** The whole thread, as saved when the agent has a store. */
+  messages: LoomUIMessage[];
+}
+
 interface AgentOptions<TOOLS extends ToolSet = ToolSet> {
-  model: AgentModel;
+  /** A model instance, or a function that picks one per reply from the tool context. */
+  model: ModelOption;
   instructions?: string;
   /**
    * What the model should know about this request, added to the instructions on every call: the
@@ -114,6 +146,31 @@ interface AgentOptions<TOOLS extends ToolSet = ToolSet> {
    * server with the caller. Treat `ctx.client` as a hint; tools still check access themselves.
    */
   context?: (ctx: RequestContext) => string | undefined | Promise<string | undefined>;
+  /**
+   * Who owns a stored thread, from what `auth` returned, e.g. `` (u) => `${u.workspaceId}:${u.userId}` ``.
+   * Threads are saved, loaded and listed under it, so callers only ever see their own owner's
+   * threads. Required when the agent has both `auth` and a `store`.
+   */
+  owner?: (user: LoomUser) => string;
+  /**
+   * Your own per-reply values: a run id, a sandbox, a redactor. Runs once per reply after the
+   * request is checked; what it returns is `context.state` in tools, `model`, `context` and every
+   * hook. Once it returns, `onEnd` runs for that reply.
+   */
+  state?: StateHook;
+  /** After each model step, with its tool calls, results and usage. */
+  onStepEnd?: (step: StepEndEvent, ctx: ToolContext) => void | Promise<void>;
+  /** Before a tool runs. */
+  onToolExecutionStart?: (event: ToolStartEvent, ctx: ToolContext) => void | Promise<void>;
+  /** After a tool ran, with its output or error and how long it took. */
+  onToolExecutionEnd?: (event: ToolEndEvent, ctx: ToolContext) => void | Promise<void>;
+  /** Once per reply whose `state` ran, after the thread is saved: completed, failed or aborted. */
+  onEnd?: (event: EndEvent, ctx: ToolContext) => void | Promise<void>;
+  /**
+   * Called with each error during a reply. Return the message the user sees; without this hook
+   * they see "An error occurred." and the error is logged.
+   */
+  onError?: (error: unknown, ctx: ToolContext) => string | void;
   /** AI SDK tools: from Loom's `tool()`, `ai`'s `tool()`, a provider, or an MCP client. */
   tools?: TOOLS;
   /**
@@ -161,9 +218,43 @@ interface AgentOptions<TOOLS extends ToolSet = ToolSet> {
   attachments?: AttachmentsConfig | false;
 }
 
-/** `auth` is required once a user type is registered (see {@link Register}). */
+/** `auth` is required once a user type is registered, `state` once a state type is (see {@link Register}). */
 export type AgentConfig<TOOLS extends ToolSet = ToolSet> = AgentOptions<TOOLS> &
-  (Register extends { user: AgentUser } ? { auth: AuthHook } : { auth?: AuthHook });
+  (Register extends { user: object } ? { auth: AuthHook } : { auth?: AuthHook }) &
+  (Register extends { state: object } ? { state: StateHook } : { state?: StateHook });
+
+/** A reply on the server, without a browser: a briefing, an eval, a job waking a thread. */
+export interface RunInput {
+  /**
+   * Who the agent runs as: what `auth` would return for them. Required when the agent has `auth`;
+   * `owner`, `access`, `state` and every tool see it as if they had sent the message themselves.
+   */
+  user?: Caller;
+  /** The thread to add to. Defaults to a new one. With a store, the reply is saved to it. */
+  threadId?: string;
+  /**
+   * A user message: text, or a whole UI message (e.g. with `metadata` that marks it as sent by a
+   * job). With a store, an assistant message answers approvals pending in the thread.
+   */
+  message: string | UIMessage;
+  /** Hints for `context`, as the browser would send them. */
+  client?: ClientContext;
+  /** Becomes `context.request`, if your tools need one. */
+  request?: Request;
+  abortSignal?: AbortSignal;
+}
+
+export interface RunResult {
+  threadId: string;
+  /** `completed`, or `aborted` when `abortSignal` fired. A failed reply throws instead. */
+  status: "completed" | "aborted";
+  /** The reply. Tools waiting for approval are in it, in state `approval-requested`. */
+  message: LoomUIMessage;
+  /** The reply's text. */
+  text: string;
+  /** The whole thread. */
+  messages: LoomUIMessage[];
+}
 
 export interface Agent<TOOLS extends ToolSet = ToolSet> {
   readonly config: AgentConfig;
@@ -172,8 +263,28 @@ export interface Agent<TOOLS extends ToolSet = ToolSet> {
    * history), or `{ id, messages }` without one. GET `?threadId=` loads a stored thread.
    */
   fetch(request: Request): Promise<Response>;
+  /**
+   * Runs the agent on the server as `user`, without a request or `auth`: the same `owner`,
+   * `access`, `state`, hooks and store as a chat. Resolves when the reply ends; throws when it fails.
+   */
+  run(input: RunInput): Promise<RunResult>;
   /** Types only: the tools defined in `agent.ts`, for the registry's generated types. */
   readonly "~tools"?: TOOLS;
+}
+
+/** What a reply needs, from a browser request or from `run`. */
+interface ChatInput {
+  user: LoomUser | null;
+  threadId: string;
+  request?: Request;
+  abortSignal?: AbortSignal;
+  /** The newest message, with a store. */
+  message?: unknown;
+  /** The whole conversation, without one. */
+  messages?: unknown;
+  client: ClientContext;
+  /** Called with the end event, after `onEnd`. */
+  done?: (end: EndEvent) => void;
 }
 
 export function defineAgent<const TOOLS extends ToolSet = {}>(input: AgentConfig<TOOLS>): Agent<TOOLS> {
@@ -184,12 +295,190 @@ export function defineAgent<const TOOLS extends ToolSet = {}>(input: AgentConfig
         "Model strings are not resolved implicitly.",
     );
   }
+  if (config.auth !== undefined && config.store && !config.owner) {
+    throw new Error(
+      "Loom: this agent has auth and a store, so set owner(user) to say whose threads are whose, " +
+        "e.g. owner: (user) => user.id. Without it, callers' threads would not be kept apart.",
+    );
+  }
+  if (config.owner && !config.auth) {
+    throw new Error("Loom: owner needs auth. Without auth there is no caller to own a thread.");
+  }
 
   checkComposerOptions(config);
   const allTools = collectTools(config);
-  const model = modelName(config.model);
+  const store = config.store;
   // Built on the first chat request: an agent from agent.ts is only complete once its folder's tools are merged in.
   let runner: ToolLoopAgent<CallOptions, ToolSet> | undefined;
+
+  /** Where a thread is stored: under its owner when the agent has auth, else under the thread id alone. */
+  const threadKey = (user: LoomUser | null, threadId: string) => {
+    if (!config.owner || !user) return threadId;
+    const owner = config.owner(user);
+    if (typeof owner !== "string" || owner === "") {
+      throw new Error("Loom: owner(user) must return a non-empty string.");
+    }
+    return `${owner}/${threadId}`;
+  };
+
+  async function chat(input: ChatInput): Promise<Response> {
+    if (!runner) {
+      const built = createRunner(config, allTools);
+      if (built instanceof Error) {
+        console.error(built.message);
+        return error(500, built.message);
+      }
+      runner = built;
+    }
+
+    const { user, threadId, request } = input;
+    let key: string;
+    try {
+      key = threadKey(user, threadId);
+    } catch (e) {
+      console.error(e);
+      return error(500, (e as Error).message);
+    }
+
+    let uiMessages: LoomUIMessage[];
+    if (store) {
+      // The stored thread is the record. Only the newest message comes from the client: a user
+      // message, or the user's answers to approvals that are pending in the stored thread.
+      let message: LoomUIMessage;
+      try {
+        [message] = await validateUIMessages<LoomUIMessage>({ messages: [input.message], tools: allTools });
+      } catch {
+        return error(400, "Invalid message");
+      }
+      const stored = ((await store.load(key)) ?? []) as LoomUIMessage[];
+      const merged = applyMessage(stored, message);
+      if (typeof merged === "string") return error(400, merged);
+      uiMessages = merged;
+    } else {
+      // Nothing is stored, so the client holds the conversation.
+      if (!Array.isArray(input.messages)) return error(400, "Expected a JSON body of { id, messages }");
+      try {
+        uiMessages = await validateUIMessages<LoomUIMessage>({ messages: input.messages, tools: allTools });
+      } catch {
+        return error(400, "Invalid messages");
+      }
+    }
+
+    const caller = { user, threadId, ...(request && { request }) } as CallerContext;
+
+    // A new user message: check its files, and fill in its command and mentions on the server.
+    if (uiMessages.at(-1)?.role === "user") {
+      const prepared = await prepareUserMessage(uiMessages.at(-1)!, config, caller);
+      if (typeof prepared === "string") return error(400, prepared);
+      uiMessages = [...uiMessages.slice(0, -1).map((m) => (store ? m : stripServerFields(m))), prepared];
+    }
+
+    const denied = await deniedTools(config, allTools, caller);
+    // A connector that cannot run safely (e.g. a table without row level security) fails the request here.
+    let notes: string[];
+    try {
+      notes = await connectorInstructions(config, caller, denied);
+    } catch (e) {
+      console.error(e);
+      return error(500, e instanceof Error ? e.message : "A connector failed to start");
+    }
+
+    // The request is accepted. Once `state` returns, `onEnd` runs exactly once.
+    let state: LoomState;
+    try {
+      state = config.state ? await config.state(caller) : ({} as LoomState);
+    } catch (e) {
+      if (e instanceof Response) return e;
+      console.error(e);
+      return error(500, "The agent failed to start");
+    }
+    const context = { ...caller, state } as ToolContext;
+
+    let ended = false;
+    const end = async (event: EndEvent) => {
+      if (ended) return;
+      ended = true;
+      await safely("onEnd", () => config.onEnd?.(event, context));
+      input.done?.(event);
+    };
+    const report = (e: unknown) => {
+      if (!config.onError) {
+        console.error(e);
+        return "An error occurred.";
+      }
+      try {
+        return config.onError(e, context) || "An error occurred.";
+      } catch (hookError) {
+        console.error(hookError);
+        return "An error occurred.";
+      }
+    };
+    const fail = async (e: unknown) => {
+      const shown = report(e);
+      await end({ status: "failed", error: e, messages: uiMessages });
+      return error(500, shown);
+    };
+
+    let model: AgentModel;
+    try {
+      model = typeof config.model === "function" ? await config.model(context) : config.model;
+      if (!model || typeof (model as unknown) !== "object") {
+        throw new TypeError("Loom: model(ctx) must return a model instance.");
+      }
+    } catch (e) {
+      return fail(e);
+    }
+
+    const startedAt = Date.now();
+    const name = modelName(model);
+    // After an approval the reply continues the last assistant message: carry its totals forward.
+    const last = uiMessages.at(-1);
+    const previous = last?.role === "assistant" ? last.metadata : undefined;
+    try {
+      return await createAgentUIStreamResponse({
+        agent: runner,
+        uiMessages,
+        options: { context, client: input.client, denied, notes, model },
+        abortSignal: input.abortSignal,
+        convertDataPart,
+        originalMessages: uiMessages,
+        generateMessageId: generateId,
+        messageMetadata: ({ part }): LoomMessageMetadata | undefined => {
+          if (part.type === "start") return { createdAt: previous?.createdAt ?? startedAt, model: name };
+          if (part.type === "finish") {
+            return {
+              usage: addUsage(previous?.usage, compactUsage(part.totalUsage)),
+              finishReason: part.finishReason,
+              durationMs: (previous?.durationMs ?? 0) + Date.now() - startedAt,
+            };
+          }
+          return undefined;
+        },
+        ...(config.onStepEnd && {
+          onStepEnd: (step: StepEndEvent) => safely("onStepEnd", () => config.onStepEnd!(step, context)),
+        }),
+        onError: report,
+        onEnd: async ({ messages, responseMessage, outcome, isAborted }) => {
+          let status: EndEvent["status"] =
+            outcome.status === "failed" ? "failed" : outcome.status === "aborted" || isAborted ? "aborted" : "completed";
+          let failure = outcome.status === "failed" ? outcome.error : undefined;
+          if (store) {
+            try {
+              await store.save(key, messages);
+            } catch (e) {
+              console.error(e);
+              status = "failed";
+              failure = e;
+            }
+          }
+          await end({ status, ...(status === "failed" && { error: failure }), message: responseMessage, messages });
+        },
+      });
+    } catch (e) {
+      // Thrown before the stream started, e.g. by `context` or the model's setup.
+      return fail(e);
+    }
+  }
 
   return {
     config,
@@ -210,49 +499,53 @@ export function defineAgent<const TOOLS extends ToolSet = {}>(input: AgentConfig
       if (request.method === "GET" && query.has("config")) return Response.json(composerConfig(config));
       if (request.method === "GET" && query.has("mentions")) {
         const threadId = query.get("threadId") ?? "";
-        const ctx = { user, threadId: THREAD_ID.test(threadId) ? threadId : "", request } as ToolContext;
+        const ctx = { user, threadId: THREAD_ID.test(threadId) ? threadId : "", request } as CallerContext;
         return searchMentions(config, query.get("mentions") ?? "", ctx);
       }
       if (request.method === "POST" && query.has("transcribe")) return transcribeAudio(config, request);
 
       if (request.method === "GET" || request.method === "DELETE") {
-        const store = config.store;
-        const params = new URL(request.url).searchParams;
-
-        if (request.method === "GET" && params.has("threads")) {
+        if (request.method === "GET" && query.has("threads")) {
           // `threads: null` means the server keeps no list for this caller, and the browser keeps its
           // own: without a store, or without auth (a thread id is then the only secret, so threads
           // are never listed). A normal answer, so it is not an error in the browser's console.
           if (!store || !user) return Response.json({ threads: null });
-          const limit = Math.min(Number(params.get("limit")) || 50, 100);
-          const before = Number(params.get("before")) || undefined;
-          return Response.json({ threads: await store.list(`${user.id}/`, { limit, before }) });
+          const limit = Math.min(Number(query.get("limit")) || 50, 100);
+          const before = Number(query.get("before")) || undefined;
+          let prefix: string;
+          try {
+            prefix = threadKey(user, "");
+          } catch (e) {
+            console.error(e);
+            return error(500, (e as Error).message);
+          }
+          return Response.json({ threads: await store.list(prefix, { limit, before }) });
         }
 
-        const threadId = params.get("threadId");
+        const threadId = query.get("threadId");
         if (!threadId || !THREAD_ID.test(threadId)) return error(400, "Missing or invalid threadId");
+        if (!store) {
+          if (request.method === "DELETE") return error(404, "This agent has no store");
+          // Nothing is saved; `stored: false` tells useAgent to keep the history itself.
+          return Response.json({ messages: [], stored: false });
+        }
+        let key: string;
+        try {
+          key = threadKey(user, threadId);
+        } catch (e) {
+          console.error(e);
+          return error(500, (e as Error).message);
+        }
         if (request.method === "DELETE") {
-          if (!store) return error(404, "This agent has no store");
-          await store.delete(storeKey(user, threadId));
+          await store.delete(key);
           return new Response(null, { status: 204 });
         }
-        // Without a store there is nothing saved; `stored: false` tells useAgent to keep the history itself.
-        if (!store) return Response.json({ messages: [], stored: false });
-        const messages = (await store.load(storeKey(user, threadId))) ?? [];
+        const messages = (await store.load(key)) ?? [];
         return Response.json({ messages, stored: true });
       }
 
       if (request.method !== "POST") {
         return error(405, "Method not allowed", { Allow: "GET, POST, DELETE" });
-      }
-
-      if (!runner) {
-        const built = createRunner(config, allTools);
-        if (built instanceof Error) {
-          console.error(built.message);
-          return error(500, built.message);
-        }
-        runner = built;
       }
 
       const body = (await request.json().catch(() => null)) as {
@@ -265,85 +558,60 @@ export function defineAgent<const TOOLS extends ToolSet = {}>(input: AgentConfig
         return error(400, "Expected a JSON body of { id, message } or { id, messages }");
       }
       if (!THREAD_ID.test(body.id)) return error(400, "Invalid thread id");
-      const threadId = body.id;
-      const store = config.store;
 
-      let uiMessages: LoomUIMessage[];
-      if (store) {
-        // The stored thread is the record. Only the newest message comes from the client: a user
-        // message, or the user's answers to approvals that are pending in the stored thread.
-        const incoming = body.message ?? (Array.isArray(body.messages) ? body.messages.at(-1) : undefined);
-        let message: LoomUIMessage;
-        try {
-          [message] = await validateUIMessages<LoomUIMessage>({ messages: [incoming], tools: allTools });
-        } catch {
-          return error(400, "Invalid message");
-        }
-        const stored = ((await store.load(storeKey(user, threadId))) ?? []) as LoomUIMessage[];
-        const merged = applyMessage(stored, message);
-        if (typeof merged === "string") return error(400, merged);
-        uiMessages = merged;
-      } else {
-        // Nothing is stored, so the client holds the conversation.
-        if (!Array.isArray(body.messages)) return error(400, "Expected a JSON body of { id, messages }");
-        try {
-          uiMessages = await validateUIMessages<LoomUIMessage>({ messages: body.messages, tools: allTools });
-        } catch {
-          return error(400, "Invalid messages");
-        }
-      }
-
-      const context = { user, threadId, request } as ToolContext;
-
-      // A new user message: check its files, and fill in its command and mentions on the server.
-      if (uiMessages.at(-1)?.role === "user") {
-        const prepared = await prepareUserMessage(uiMessages.at(-1)!, config, context);
-        if (typeof prepared === "string") return error(400, prepared);
-        uiMessages = [...uiMessages.slice(0, -1).map((m) => (store ? m : stripServerFields(m))), prepared];
-      }
-
-      const denied = await deniedTools(config, allTools, context);
-      // A connector that cannot run safely (e.g. a table without row level security) fails the request here.
-      let notes: string[];
-      try {
-        notes = await connectorInstructions(config, context, denied);
-      } catch (e) {
-        console.error(e);
-        return error(500, e instanceof Error ? e.message : "A connector failed to start");
-      }
-
-      const startedAt = Date.now();
-      // After an approval the reply continues the last assistant message: carry its totals forward.
-      const last = uiMessages.at(-1);
-      const previous = last?.role === "assistant" ? last.metadata : undefined;
-      return createAgentUIStreamResponse({
-        agent: runner,
-        uiMessages,
-        options: {
-          context,
-          client: clientContext(body.context),
-          denied,
-          notes,
-        },
+      return chat({
+        user,
+        threadId: body.id,
+        request,
         abortSignal: request.signal,
-        convertDataPart,
-        originalMessages: uiMessages,
-        generateMessageId: generateId,
-        messageMetadata: ({ part }): LoomMessageMetadata | undefined => {
-          if (part.type === "start") return { createdAt: previous?.createdAt ?? startedAt, model };
-          if (part.type === "finish") {
-            return {
-              usage: addUsage(previous?.usage, compactUsage(part.totalUsage)),
-              finishReason: part.finishReason,
-              durationMs: (previous?.durationMs ?? 0) + Date.now() - startedAt,
-            };
-          }
-          return undefined;
-        },
-        onEnd: store
-          ? ({ messages }) => store.save(storeKey(user, threadId), messages)
-          : undefined,
+        message: body.message ?? (Array.isArray(body.messages) ? body.messages.at(-1) : undefined),
+        messages: body.messages,
+        client: clientContext(body.context),
       });
+    },
+
+    async run(input) {
+      const user = (input.user ?? null) as LoomUser | null;
+      if (config.auth !== undefined && !user) {
+        throw new TypeError("Loom: this agent has auth, so run() needs the user to run as.");
+      }
+      const threadId = input.threadId ?? newThreadId();
+      if (!THREAD_ID.test(threadId)) throw new TypeError("Loom: invalid threadId. Use letters, numbers, - and _.");
+      const message: UIMessage =
+        typeof input.message === "string"
+          ? { id: generateId(), role: "user", parts: [{ type: "text", text: input.message }] }
+          : { ...input.message, id: input.message.id || generateId() };
+
+      let finished!: (end: EndEvent) => void;
+      const done = new Promise<EndEvent>((resolve) => (finished = resolve));
+      const res = await chat({
+        user,
+        threadId,
+        request: input.request,
+        abortSignal: input.abortSignal,
+        message,
+        messages: [message],
+        client: clientContext(input.client),
+        done: finished,
+      });
+      if (!res.ok || !res.body) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? `Loom: the run was refused (${res.status}).`);
+      }
+      // Reading the stream to its end is what runs the agent; the end event carries the result.
+      await res.body.pipeTo(new WritableStream());
+      const end = await done;
+      if (end.status === "failed") {
+        throw end.error instanceof Error ? end.error : new Error(`Loom: the run failed: ${String(end.error)}`);
+      }
+      const reply = end.message ?? ({ id: "", role: "assistant", parts: [] } as LoomUIMessage);
+      return {
+        threadId,
+        status: end.status,
+        message: reply,
+        text: reply.parts.map((p) => (p.type === "text" ? p.text : "")).join(""),
+        messages: end.messages,
+      };
     },
   };
 }
@@ -494,11 +762,11 @@ function collectTools(config: AgentConfig): ToolSet {
   return tools;
 }
 
-/** What each request hands the agent: the tool context, the browser's hints, and the tools this caller may not use. */
-type CallOptions = { context: ToolContext; client: ClientContext; denied: string[]; notes: string[] };
+/** What each request hands the agent: the tool context, the browser's hints, the tools this caller may not use, and the model. */
+type CallOptions = { context: ToolContext; client: ClientContext; denied: string[]; notes: string[]; model: AgentModel };
 
 /** Each connector's instructions for this request, skipping connectors whose tools are all denied. */
-async function connectorInstructions(config: AgentConfig, context: ToolContext, denied: string[]): Promise<string[]> {
+async function connectorInstructions(config: AgentConfig, context: CallerContext, denied: string[]): Promise<string[]> {
   const used = (config.connectors ?? []).filter(
     (c) => c.instructions && Object.keys(c.tools).some((name) => !denied.includes(name)),
   );
@@ -528,10 +796,20 @@ function createRunner(config: AgentConfig, agentTools: ToolSet): ToolLoopAgent<C
   const tools: ToolSet = toolsets.size ? { ...agentTools, [LOAD_TOOLS]: loadToolsTool(config, toolsets) } : agentTools;
   const names = Object.keys(tools);
 
+  const { onToolExecutionStart: onToolStart, onToolExecutionEnd: onToolEnd } = config;
   return new ToolLoopAgent<CallOptions, ToolSet>({
-    model: config.model,
+    // Every call sets its own model in prepareCall; this one is never called.
+    model: typeof config.model === "function" ? PER_REQUEST_MODEL : config.model,
     instructions: config.instructions,
     tools,
+    ...(onToolStart && {
+      onToolExecutionStart: ({ toolContext, ...event }) =>
+        safely("onToolExecutionStart", () => onToolStart(event, toolContext as ToolContext)),
+    }),
+    ...(onToolEnd && {
+      onToolExecutionEnd: ({ toolContext, ...event }) =>
+        safely("onToolExecutionEnd", () => onToolEnd(event as ToolEndEvent, toolContext as ToolContext)),
+    }),
     ...(config.maxSteps !== undefined && { stopWhen: isStepCount(config.maxSteps) }),
     ...(secret && {
       toolApproval: toolApproval(rules),
@@ -546,6 +824,7 @@ function createRunner(config: AgentConfig, agentTools: ToolSet): ToolLoopAgent<C
       const instructions = [config.instructions, ...options.notes, extra].filter(Boolean).join("\n\n");
       return {
         ...call,
+        model: options.model,
         tools: allowed,
         ...(instructions && { instructions }),
         toolsContext: Object.fromEntries(
@@ -615,7 +894,7 @@ function loadedTools(messages: ModelMessage[], toolsets: Map<string, string[]>) 
 }
 
 /** The tools this caller may not use: each tool's own `access`, overridden by the agent's. */
-async function deniedTools(config: AgentConfig, tools: ToolSet, context: ToolContext): Promise<string[]> {
+async function deniedTools(config: AgentConfig, tools: ToolSet, context: CallerContext): Promise<string[]> {
   const rules: Record<string, Access> = {};
   for (const [name, t] of Object.entries(tools)) {
     const access = toolPolicy(t)?.access;
@@ -724,9 +1003,27 @@ function addUsage(a: LoomMessageMetadata["usage"], b: LoomMessageMetadata["usage
  */
 const THREAD_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
-function storeKey(user: AgentUser | null, threadId: string) {
-  return user ? `${user.id}/${threadId}` : threadId;
+/** 128 random bits. Without `auth`, the thread id is what keeps a conversation private. */
+function newThreadId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** Runs one of the app's hooks. A hook that throws is logged; it never breaks the reply. */
+async function safely(hook: string, run: () => unknown) {
+  try {
+    await run();
+  } catch (e) {
+    console.error(`loom: ${hook} threw`, e);
+  }
+}
+
+/** Stands in for a model chosen per request: `prepareCall` always replaces it. */
+const PER_REQUEST_MODEL = new Proxy({} as AgentModel, {
+  get(_target, key) {
+    if (key === "then") return undefined;
+    throw new Error("Loom: the agent's model is chosen per request; this placeholder is never called.");
+  },
+});
 
 function error(status: number, message: string, headers?: HeadersInit) {
   return Response.json({ error: message }, { status, headers });

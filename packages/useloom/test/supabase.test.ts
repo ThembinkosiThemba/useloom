@@ -90,7 +90,8 @@ function fakeSupabase({
   return { calls, client };
 }
 
-const ctx = { user: { id: "ada" }, threadId: "t", request: new Request("http://x") } as ToolContext;
+const ctx = { user: { id: "ada" }, threadId: "t", request: new Request("http://x"), state: {} } as ToolContext;
+const ownerId = (c: { user: unknown }) => (c.user as { id: string }).id;
 
 function inputOf(t: Tool) {
   return t.inputSchema as unknown as { safeParse(v: unknown): { success: boolean } };
@@ -258,6 +259,7 @@ describe("supabaseTools", () => {
   it("limits reads and writes to the caller's rows with an owner column", async () => {
     const { calls, tools, instructions } = connect({
       owner: "user_id",
+      ownerId,
       tables: { orders: { write: true }, people: { owner: false } },
     });
     expect(await instructions!(ctx)).toContain("- orders: Customer orders. Already limited to the signed-in user's rows.");
@@ -282,10 +284,16 @@ describe("supabaseTools", () => {
     expect(calls).toHaveLength(4);
 
     // A table without the owner column is refused unless it opts out.
-    await expect(connect({ owner: "user_id", tables: ["order_totals", "orders", "people"] }).instructions!(ctx)).resolves.toBeDefined();
-    await expect(connect({ owner: "person_id", tables: ["people"] }).instructions!(ctx)).rejects.toThrow(
+    await expect(connect({ owner: "user_id", ownerId, tables: ["order_totals", "orders", "people"] }).instructions!(ctx)).resolves.toBeDefined();
+    await expect(connect({ owner: "person_id", ownerId, tables: ["people"] }).instructions!(ctx)).rejects.toThrow(
       "people has no owner column person_id",
     );
+  });
+
+  it("needs ownerId to know the caller's value for owner columns", () => {
+    expect(() => connect({ owner: "user_id", tables: ["orders"] })).toThrow("set ownerId(ctx)");
+    expect(() => connect({ tables: { orders: { owner: "user_id" } } })).toThrow("set ownerId(ctx)");
+    expect(() => connect({ owner: "user_id", tables: { orders: { owner: false } } })).not.toThrow();
   });
 
   it("only offers writes for tables marked writable, and updates need a filter", async () => {

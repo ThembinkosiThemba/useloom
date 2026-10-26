@@ -1,5 +1,5 @@
 import type { ToolSet } from "ai";
-import type { Approval, ToolContext } from "./tool";
+import type { Approval, CallerContext } from "./tool";
 
 /** A named bundle of tools that gives an agent access to an external system. */
 export interface Connector {
@@ -12,7 +12,7 @@ export interface Connector {
    * What the model should know about this connector for this request (e.g. a database schema),
    * added to the agent's instructions. Throwing fails the request before the model runs.
    */
-  instructions?: (ctx: ToolContext) => string | undefined | Promise<string | undefined>;
+  instructions?: (ctx: CallerContext) => string | undefined | Promise<string | undefined>;
 }
 
 export interface ConnectorOptions {

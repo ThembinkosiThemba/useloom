@@ -68,7 +68,7 @@ describe("sqliteStore", () => {
       const id = req.headers.get("x-user");
       return id ? { id } : null;
     };
-    const first = defineAgent({ model: replyWith("Hello Ada."), store: open(file), auth });
+    const first = defineAgent({ model: replyWith("Hello Ada."), store: open(file), auth, owner: (user) => String(user.id) });
     const res = await first.fetch(
       new Request("http://x/", {
         method: "POST",
@@ -79,7 +79,7 @@ describe("sqliteStore", () => {
     await res.text();
 
     // A new process: new agent, new store, same file.
-    const second = defineAgent({ model: replyWith("unused"), store: open(file), auth });
+    const second = defineAgent({ model: replyWith("unused"), store: open(file), auth, owner: (user) => String(user.id) });
     const load = (user: string) =>
       second.fetch(new Request("http://x/?threadId=t1", { headers: { "x-user": user } })).then((r) => r.json());
 

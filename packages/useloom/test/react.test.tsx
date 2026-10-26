@@ -232,3 +232,53 @@ describe("useAgent", () => {
     expect(requests.some((r) => r.includes("threads"))).toBe(false);
   });
 });
+
+describe("useAgent scopes", () => {
+  it("remembers a thread per endpoint, so each workspace resumes its own", async () => {
+    serve({ "thread-a": saved, "thread-b": [] });
+    localStorage.setItem("loom:thread:/api/w/acme/agents/support", "thread-a");
+    localStorage.setItem("loom:thread:/api/w/globex/agents/support", "thread-b");
+    const { result, rerender } = renderHook(({ api }) => useAgent("support", { api }), {
+      initialProps: { api: "/api/w/acme/agents/support" },
+    });
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    expect(result.current.threadId).toBe("thread-a");
+
+    rerender({ api: "/api/w/globex/agents/support" });
+    await waitFor(() => expect(result.current.threadId).toBe("thread-b"));
+    expect(requests).toContain("/api/w/globex/agents/support?threadId=thread-b");
+    // The default endpoint keeps its own key.
+    expect(localStorage.getItem("loom:thread:support")).toBeNull();
+  });
+
+  it("sends its headers with every request", async () => {
+    const sent: Record<string, string | null> = {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        const key = init?.method === "POST" ? "chat" : [...url.searchParams.keys()][0];
+        sent[key] = new Headers(init?.headers).get("x-workspace");
+        if (init?.method === "POST") {
+          const sse = [{ type: "start" }, { type: "finish" }].map((c) => `data: ${JSON.stringify(c)}\n\n`).join("");
+          return new Response(sse + "data: [DONE]\n\n", {
+            headers: { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+          });
+        }
+        if (url.searchParams.has("config")) return Response.json({ commands: [], mentions: true, transcription: false, attachments: false });
+        if (url.searchParams.has("mentions")) return Response.json({ mentions: [] });
+        if (url.searchParams.has("threads")) return Response.json({ threads: [] });
+        return Response.json({ messages: [], stored: true });
+      }),
+    );
+    const { result } = renderHook(() =>
+      useAgent("support", { headers: { "x-workspace": "acme" }, listThreads: true, composer: true }),
+    );
+    await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+    await act(() => result.current.searchMentions("A"));
+    await act(() => result.current.sendMessage({ text: "Hi" }));
+    await act(() => result.current.deleteThread("old"));
+    await waitFor(() => expect(sent.config).toBe("acme"));
+    expect(sent).toMatchObject({ threadId: "acme", threads: "acme", config: "acme", mentions: "acme", chat: "acme" });
+  });
+});

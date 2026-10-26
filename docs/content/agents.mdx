@@ -33,22 +33,26 @@ import { supabaseTools } from "useloom/supabase";
 export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
   auth: (request) => getUser(request),
-  connectors: [supabaseTools({ client: ({ request }) => supabaseFor(request), tables: ["orders"] })],
+  owner: (user) => user.userId,
+  connectors: [supabaseTools({ client: ({ user }) => supabaseFor(user), tables: ["orders"] })],
   store: sqliteStore(),
 });
 ```
 
 | Option | Does |
 | --- | --- |
-| `model` | Any AI SDK language model instance. See [Models](/models). |
+| `model` | Any AI SDK language model instance, or a function that picks one per request. See [Models](/models). |
 | `instructions` | System instructions, if you don't use `instructions.md`. Set one or the other, not both. |
 | `tools` | AI SDK tools defined inline, in addition to `tools/`. |
 | `toolsets` | Groups of tools the model loads only when it needs them. See [Toolsets](#toolsets). |
 | `context` | What the model should know about this request, added to the instructions. See [Context](#context). |
 | `connectors` | Tool bundles for external systems. See [Stores and connectors](/data). |
 | `store` | Where threads are saved. See [Stores and connectors](/data). |
-| `auth` | Reads the caller from your app's session. Returns the user, or `null` for `401`. See [Auth and access](/auth). |
+| `auth` | Reads the caller from your app's session. Returns whatever your tools need to know about them, or `null` for `401`. See [Auth and access](/auth). |
+| `owner` | Whose threads are whose, from what `auth` returned. Required with `auth` and a `store`. See [Whose threads are whose](/auth#whose-threads-are-whose). |
 | `access` | Which callers get which tools, by name. Overrides a tool's own rule. See [Auth and access](/auth#access). |
+| `state` | Your own values for each reply, such as a run id, handed to tools and hooks. See [Per-request state](#per-request-state). |
+| `onStepEnd`, `onToolExecutionStart`, `onToolExecutionEnd`, `onEnd`, `onError` | Hooks for runs, tracing and cleanup. See [Lifecycle hooks](#lifecycle-hooks). |
 | `maxSteps` | Most model steps per request. Defaults to the AI SDK's 20. |
 | `approval` | Which tools need the user's approval, by name. Overrides a tool's own rule. See [Approvals](#approvals). |
 | `approvalSecret` | Signs approvals. Defaults to `LOOM_APPROVAL_SECRET`. |
@@ -87,7 +91,7 @@ export const cancelOrder = tool({
 });
 ```
 
-Loom's `tool()` is the AI SDK's `tool()` with `context` typed for you. `context` holds `user` (from [`auth`](/auth)), `threadId`, and `request`; the AI SDK's own `abortSignal`, `toolCallId` and `messages` sit beside it.
+Loom's `tool()` is the AI SDK's `tool()` with `context` typed for you. `context` holds `user` (what [`auth`](/auth) returned), `threadId`, `state` (what [`state`](#per-request-state) returned), and `request` (absent in [`agent.run`](#running-on-the-server)); the AI SDK's own `abortSignal`, `toolCallId` and `messages` sit beside it.
 
 Any AI SDK tool works here and in `tools` on the agent: one from `ai`'s `tool()`, a provider's built-in tool such as web search, or tools from an MCP client. Tool names must be unique across `tools/`, `agent.ts`, and connectors; Loom throws at startup when two collide, naming both files. A file in `tools/` that exports no tools is an error too; start its name with `_` if it holds helpers.
 
@@ -154,6 +158,138 @@ defineAgent({
 
 `client` is what the browser sent with the message, through `useAgent`'s or a layout's `context` prop, for example `<AgentPanel agent="support" context={{ page: pathname }} />`. It is a JSON object of up to 8 KB, and it is a hint: anyone can send anything, so never use it to decide access. Read what matters (the user, their account) on the server.
 
+## Per-request state
+
+`state` creates your own values for each reply: a run record, a sandbox, a redactor. It runs once per reply, after the request has passed `auth`, `access` and the message checks. What it returns is `context.state` in every tool, and in `model`, `context`, `approval` rules and every hook:
+
+```ts agents/assistant/agent.ts
+defineAgent({
+  model,
+  auth,
+  owner: (user) => `${user.workspaceId}:${user.userId}`,
+  state: async ({ user, threadId }) => {
+    const run = await db.runs.insert({ workspaceId: user.workspaceId, threadId, status: "running" });
+    return { runId: run.id, redact: redactorFor(user.workspaceId) };
+  },
+  onEnd: async ({ status }, { state }) => db.runs.update(state.runId, { status }),
+});
+```
+
+```ts agents/assistant/tools/search.ts
+export default tool({
+  description: "Search the workspace",
+  inputSchema: z.object({ query: z.string() }),
+  execute: async ({ query }, { context }) => {
+    const hits = await search(context.user.workspaceId, query, { runId: context.state.runId });
+    return context.state.redact(hits);
+  },
+});
+```
+
+Type it once, next to your user type:
+
+```ts loom.d.ts
+declare module "useloom" {
+  interface Register {
+    user: { userId: string; workspaceId: string };
+    state: { runId: string; redact: <T>(value: T) => T };
+  }
+}
+```
+
+With a registered state type, every agent must have `state`. Throw a `Response` from it to answer with that response instead, for example a `402` when the workspace is out of credits. Once `state` returns, `onEnd` is called for that reply, whatever happens next, so anything `state` opens can be closed there.
+
+`state` runs only for replies. History, thread lists, mentions and voice requests don't call it, and neither does a request that fails a check before the model would run.
+
+## Lifecycle hooks
+
+Hooks let you record runs, trace model and tool calls, sync approvals, and clean up. Each gets its event and the tool context, `state` included.
+
+| Hook | Runs |
+| --- | --- |
+| `onToolExecutionStart(event, ctx)` | Before a tool runs. `event.toolCall` has its name and input. |
+| `onToolExecutionEnd(event, ctx)` | After a tool ran. `event.toolOutput` is its result or error; `event.toolExecutionMs`, how long it took. |
+| `onStepEnd(step, ctx)` | After each model call, with its text, tool calls and results, usage and finish reason. |
+| `onEnd(event, ctx)` | Once per reply, after the thread is saved. `event.status` is `completed`, `failed` (with `event.error`) or `aborted` (the browser went away or the request was cancelled). `event.message` is the reply, `event.messages` the whole thread. |
+| `onError(error, ctx)` | With each error during a reply. Return the text the user sees; without this hook they see "An error occurred." and the error is logged on the server. |
+
+```ts agents/assistant/agent.ts
+defineAgent({
+  model,
+  state: async ({ user, threadId }) => ({ runId: await runs.open(user, threadId) }),
+  onToolExecutionEnd: ({ toolCall, toolOutput, toolExecutionMs }, { state }) =>
+    traces.add(state.runId, { tool: toolCall.toolName, ok: toolOutput.type === "tool-result", ms: toolExecutionMs }),
+  onStepEnd: (step, { state }) => traces.add(state.runId, { step: step.finishReason, usage: step.usage }),
+  onEnd: async ({ status, message, error }, { state }) => {
+    await runs.close(state.runId, { status, error: error && String(error), usage: message?.metadata?.usage });
+  },
+  onError: (error) => (isRateLimit(error) ? "The model is busy. Try again in a minute." : undefined),
+});
+```
+
+The reply's tool calls are message parts, so `onEnd` can sync approvals too. A part in state `approval-requested` is waiting for the user; once they answer, the next reply shows the outcome (`output-available`, or `output-denied`):
+
+```ts
+import { getToolName, isToolUIPart } from "ai";
+
+onEnd: async ({ message }, { state }) => {
+  for (const part of message?.parts ?? []) {
+    if (isToolUIPart(part) && part.state === "approval-requested") {
+      await db.approvals.upsert({ id: part.approval.id, runId: state.runId, tool: getToolName(part), input: part.input });
+    }
+  }
+},
+```
+
+A hook that throws is logged, and the reply carries on. The reply waits for `onToolExecutionStart`, `onToolExecutionEnd` and `onStepEnd`, so keep them fast; `onEnd` runs after the reply has streamed.
+
+For OpenTelemetry, use the AI SDK's own telemetry on your model or provider. These hooks are for your app's own records.
+
+## Running on the server
+
+`agent.run()` runs an agent without a browser: a morning briefing, an eval, a job that wakes a thread when it finishes. It skips `auth` and runs as the user you name, with everything else the same as a chat: `owner`, `access`, `state`, hooks and the store.
+
+```ts jobs/briefing.ts
+import { agents } from "@/.loom/agents";
+
+const { text, threadId } = await agents.assistant.run({
+  user: { userId: member.userId, workspaceId: member.workspaceId }, // what auth would return for them
+  message: "Write my morning briefing.",
+});
+```
+
+- `user` is required when the agent has `auth`. Build it from your own records, as `auth` would; the agent trusts it.
+- `threadId` adds to an existing thread; without it, `run` starts a new one. With a store, the reply is saved, and the user sees the thread in their list as if they had asked.
+- `message` is text, or a whole UI message. Mark a message your app sent with `metadata`, for example `{ source: "job" }`, and render it differently in your UI.
+- It resolves with `{ threadId, status, message, text, messages }` when the reply ends, and throws when it fails. Pass `abortSignal` to stop it.
+- `context.request` is absent in tools unless you pass `request`.
+
+A job that finished can wake the thread that started it:
+
+```ts
+await agents.assistant.run({
+  user,
+  threadId: job.threadId,
+  message: {
+    id: "",
+    role: "user",
+    parts: [{ type: "text", text: `The export finished: ${job.url}` }],
+    metadata: { source: "job" },
+  },
+});
+```
+
+A tool that needs approval stops the run with the call waiting, in `message.parts`. With a store, it stays in the thread, and the user approves or denies it the next time they open the chat. To answer from your own code instead, say from a Slack button, pass the thread's last assistant message with the approval answered as `message`, as the browser does.
+
+Without a store, a run starts from just its message, which suits evals:
+
+```ts
+for (const test of cases) {
+  const { text } = await agents.support.run({ user: testUser, message: test.input });
+  expect(await grade(text, test.expected)).toBe(true);
+}
+```
+
 ## Approvals
 
 Any tool can wait for the user's approval before it runs. Set `approval` on the tool ([above](#rules-on-the-tool)), or list it by name in the agent's `approval`:
@@ -169,7 +305,7 @@ defineAgent({
 });
 ```
 
-`approval` covers tools from `tools/`, `agent.ts` and connectors. A rule is `true` or a function of the tool's input and the request context (`user`, `threadId`, `request`). Connectors can set defaults, such as Supabase writes. The agent's setting wins over a tool's own rule, which wins over a connector's default. A name the agent does not have fails the first request.
+`approval` covers tools from `tools/`, `agent.ts` and connectors. A rule is `true` or a function of the tool's input and the tool context (`user`, `threadId`, `state`, `request`). Connectors can set defaults, such as Supabase writes. The agent's setting wins over a tool's own rule, which wins over a connector's default. A name the agent does not have fails the first request.
 
 When a tool needs approval, the reply stops with that tool call waiting. `useAgent` lists it in `pendingApprovals`; call `approve(id)` or `deny(id, reason)` and the conversation continues by itself. A denied tool never runs, and the model is told it was denied.
 
@@ -337,6 +473,8 @@ import { agents } from "@/.loom/agents";
 
 export const { GET, POST, DELETE } = createRouteHandler(agents);
 ```
+
+The route may have more segments, such as `app/api/w/[workspace]/agents/[name]/route.ts`: `createRouteHandler` reads only `name`, and `auth` reads the rest from `request.url`. Point `useAgent` or a layout at it with `api`. See [Workspaces and tenants](/auth#workspaces-and-tenants).
 
 In TanStack Start, one server route does the same:
 

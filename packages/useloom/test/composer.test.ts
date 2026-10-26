@@ -35,6 +35,7 @@ function agent(extra: Partial<Parameters<typeof defineAgent>[0]> = {}) {
     model,
     store: memoryStore(),
     auth: (req) => ({ id: req.headers.get("x-user") ?? "anon" }),
+    owner: (user) => String(user.id),
     mentions: { search, resolve },
     commands: {
       summarize: { description: "Summarize this chat", prompt: "Summarize our conversation in 3 bullets." },

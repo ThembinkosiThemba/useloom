@@ -95,7 +95,7 @@ for (const part of message.parts) {
     icon: "history",
     label: "Threads",
     title: "Conversations that stick",
-    body: "One line saves every thread to a SQLite file. Refresh the page or restart the server and the conversation picks up where it left off. With auth, threads follow each user across devices.",
+    body: "One line saves every thread to a SQLite file. Refresh the page or restart the server and the conversation picks up where it left off. With auth, threads follow their owner across devices: a user, or a user in one workspace, as you decide.",
     file: "agents/support/agent.ts",
     code: `import { sqliteStore } from "useloom/sqlite";
 

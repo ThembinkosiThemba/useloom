@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { connector, type Connector } from "./connector";
 import type { ToolSet } from "ai";
-import { tool, type ToolContext } from "./tool";
+import { tool, type CallerContext } from "./tool";
 
 /** Anything with Supabase's `from()` and `rpc()`, e.g. a SupabaseClient. */
 export interface SupabaseLike {
@@ -25,16 +25,20 @@ export interface SupabaseToolsOptions {
    * Build a client for this request, signed in as the caller, so your row level security
    * policies apply. A secret or service-role client is refused.
    */
-  client: (ctx: ToolContext) => SupabaseLike | Promise<SupabaseLike>;
+  client: (ctx: CallerContext) => SupabaseLike | Promise<SupabaseLike>;
   /** The only tables and views the agent can see. Columns and descriptions come from the database. */
   tables: string[] | Record<string, SupabaseTable>;
   /**
    * The column that holds the caller's id on every table, e.g. `"user_id"`. Every read and update
    * is filtered by it and every insert sets it, on top of RLS. Set `owner: false` on a table without it.
+   * Needs `ownerId`.
    */
   owner?: string;
-  /** The caller's id for `owner` columns. Default `ctx.user.id`. */
-  ownerId?: (ctx: ToolContext) => string | number;
+  /**
+   * The value of `owner` columns for this caller, from what your `auth` returned, e.g.
+   * `(ctx) => ctx.user.userId`. Required when any table has an owner column.
+   */
+  ownerId?: (ctx: CallerContext) => string | number;
   /** Most rows a query returns. Default 50. */
   maxRows?: number;
   /** Tool name prefix. Default "supabase", giving supabaseQuery, supabaseInsert, supabaseUpdate. */
@@ -165,8 +169,14 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
     const own = tables[name].owner;
     return own === false ? undefined : (own ?? options.owner);
   };
+  if (!options.ownerId && names.some(ownerOf)) {
+    throw new Error(
+      "Loom: supabaseTools has owner columns, so set ownerId(ctx) to say which value is the caller's, " +
+        "e.g. ownerId: (ctx) => ctx.user.id.",
+    );
+  }
 
-  const clientFor = async (ctx: ToolContext) => {
+  const clientFor = async (ctx: CallerContext) => {
     const client = await options.client(ctx);
     checkKey(client);
     return client;
@@ -174,7 +184,7 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
 
   // Read and checked once, then cached; a failed read is retried on the next request.
   let schema: { at: number; promise: Promise<Map<string, Resolved>> } | undefined;
-  const resolve = (ctx: ToolContext) => {
+  const resolve = (ctx: CallerContext) => {
     if (!schema || Date.now() - schema.at > SCHEMA_TTL_MS) {
       const promise = clientFor(ctx).then((client) => describeTables(client, ctx, tables, ownerOf));
       promise.catch(() => {
@@ -185,10 +195,10 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
     return schema.promise;
   };
 
-  const ownerValue = (ctx: ToolContext) => {
-    const id = options.ownerId ? options.ownerId(ctx) : (ctx.user as { id?: unknown } | null)?.id;
-    if (typeof id !== "string" && typeof id !== "number") {
-      throw new Error("Loom: supabaseTools has owner columns but the caller has no id. Add auth to the agent, or set ownerId.");
+  const ownerValue = (ctx: CallerContext) => {
+    const id = options.ownerId!(ctx);
+    if ((typeof id !== "string" || id === "") && typeof id !== "number") {
+      throw new Error("Loom: supabaseTools' ownerId(ctx) returned no id for this caller.");
     }
     return id;
   };
@@ -210,7 +220,7 @@ export function supabaseTools(options: SupabaseToolsOptions): Connector {
   /** Checks the request, then runs `run` with the client, the table and the caller's id for its owner column. */
   const withTable = async <T>(
     table: string,
-    ctx: ToolContext,
+    ctx: CallerContext,
     run: (client: SupabaseLike, resolved: Resolved, owner?: { column: string; id: string | number }) => Promise<T>,
   ): Promise<T> => {
     const resolved = (await resolve(ctx)).get(table)!;
@@ -332,7 +342,7 @@ function jwtRole(token: string): unknown {
 /** Reads the listed tables from the database and refuses any setup where RLS would not protect the caller's rows. */
 async function describeTables(
   client: SupabaseLike,
-  ctx: ToolContext,
+  ctx: CallerContext,
   tables: Record<string, SupabaseTable>,
   ownerOf: (name: string) => string | undefined,
 ): Promise<Map<string, Resolved>> {

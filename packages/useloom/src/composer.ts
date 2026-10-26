@@ -1,6 +1,6 @@
 import { transcribe, type DataUIPart, type TextPart, type TranscriptionModel } from "ai";
 import type { LoomUIMessage } from "./agent";
-import type { ToolContext } from "./tool";
+import type { CallerContext } from "./tool";
 
 /** Something the user can @mention: an order, a teammate, a document. */
 export interface Mention {
@@ -14,12 +14,12 @@ export interface Mention {
 /** What @ does in the composer. Both functions run on the server with the caller. */
 export interface MentionsConfig {
   /** Suggestions for what the user typed after "@". Return a few; Loom shows up to 20. */
-  search: (query: string, ctx: ToolContext) => Mention[] | Promise<Mention[]>;
+  search: (query: string, ctx: CallerContext) => Mention[] | Promise<Mention[]>;
   /**
    * Context the model gets with a mention, e.g. the order's status. Runs for every mention sent,
    * so check here that the caller may see it: the mention itself comes from the client.
    */
-  resolve?: (mention: Mention, ctx: ToolContext) => string | undefined | Promise<string | undefined>;
+  resolve?: (mention: Mention, ctx: CallerContext) => string | undefined | Promise<string | undefined>;
 }
 
 /** A / command. Its prompt is what the model gets when the user runs it. */
@@ -30,7 +30,7 @@ export interface Command {
    * The instruction for the model. A function gets the text typed after the command and can do
    * any server work first (look something up, call your API) before returning it.
    */
-  prompt: string | ((args: string, ctx: ToolContext) => string | Promise<string>);
+  prompt: string | ((args: string, ctx: CallerContext) => string | Promise<string>);
 }
 
 export interface AttachmentsConfig {
@@ -94,7 +94,7 @@ export function composerConfig(options: ComposerOptions): ComposerConfig {
 }
 
 /** `GET ?mentions=<query>`: the agent's suggestions for what follows "@". */
-export async function searchMentions(options: ComposerOptions, query: string, ctx: ToolContext) {
+export async function searchMentions(options: ComposerOptions, query: string, ctx: CallerContext) {
   if (!options.mentions) return Response.json({ error: "This agent has no mentions" }, { status: 404 });
   const found = await options.mentions.search(query.slice(0, 200), ctx);
   return Response.json({ mentions: (Array.isArray(found) ? found : []).slice(0, MAX_MENTIONS).map(cleanMention).filter(Boolean) });
@@ -118,7 +118,7 @@ export async function transcribeAudio(options: ComposerOptions, request: Request
 export async function prepareUserMessage(
   message: LoomUIMessage,
   options: ComposerOptions,
-  ctx: ToolContext,
+  ctx: CallerContext,
 ): Promise<LoomUIMessage | string> {
   const attachments = attachmentRules(options);
   const parts: LoomUIMessage["parts"] = [];

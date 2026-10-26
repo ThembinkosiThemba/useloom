@@ -1,31 +1,100 @@
 ---
 title: Auth and access
-description: Use the auth your app already has. Every tool knows who is calling, and you decide which tools each caller gets.
+description: Use the auth your app already has. You decide what Loom knows about a caller, whose threads are whose, and which tools each caller gets.
 ---
 
-Loom does not add a login system. Your app already knows who is signed in; `auth` reads that from the request, and Loom hands the result to every tool.
+Loom does not add a login system, and it has no idea of its own of what a user is. Your app already knows who is signed in, which workspace they're in and what they may do. `auth` reads that from the request, returns whatever your tools need, and Loom passes it through untouched.
+
+Three settings work together:
+
+| Setting | Decides |
+| --- | --- |
+| `auth` | Who is calling: anything your app knows about them. |
+| `owner` | Whose threads are whose: a user, a user in a workspace, a team. |
+| `access` | Which tools this caller gets at all. |
 
 ## The auth hook
 
 ```ts agents/support/agent.ts
 import { anthropic } from "@ai-sdk/anthropic";
 import { defineAgent } from "useloom";
+import { sqliteStore } from "useloom/sqlite";
 import { getSession } from "@/lib/auth";
 
 export default defineAgent({
   model: anthropic("claude-sonnet-5-5"),
+  store: sqliteStore(),
   auth: async (request) => {
     const session = await getSession(request);
-    return session ? { id: session.userId, role: session.role } : null;
+    return session ? { userId: session.userId, role: session.role } : null;
   },
+  owner: (user) => user.userId,
 });
 ```
 
-- Return the user (any object with an `id`) to let the request through.
+- Return an object to let the request through. Its shape is yours: put in what your tools, `access` rules and `owner` need, and nothing the browser could forge.
 - Return `null` to answer `401`.
 - Throw a `Response` to answer with it, for example a `403` for someone who is signed in but not allowed here.
 
-Saved threads are stored per user, so one user can never load or continue another's conversation.
+`auth` runs on every request to the agent: chat, history, thread lists, mentions, voice. Whatever it returns is `context.user` in every tool.
+
+## Whose threads are whose
+
+With `auth` and a [store](/data), the agent needs `owner`. It turns what `auth` returned into the key that threads are saved, loaded and listed under:
+
+```ts
+owner: (user) => user.userId, // each person has their own threads
+owner: (user) => `${user.workspaceId}:${user.userId}`, // their own threads, separately in each workspace
+owner: (user) => `team:${user.teamId}`, // one shared list per team
+```
+
+A caller only ever sees the threads under their owner key. They cannot load, continue, list or delete anyone else's, even with a thread id they guessed or were sent. Loom refuses to start an agent that has `auth` and a store but no `owner`, so threads are never accidentally kept together.
+
+Every boundary your app has belongs in the key. If a person can be in two workspaces, put the workspace in it; otherwise their threads from one workspace appear in the other.
+
+### Public agents
+
+An agent without `auth` is public: anyone may chat with it. Its threads are stored by thread id alone, and the id (128 random bits, made in the browser) is the only secret. The server never lists a public agent's threads; each browser lists only the threads it started, from its own storage. Nobody can see someone else's conversations unless they're given the thread id.
+
+## Workspaces and tenants
+
+To scope an agent to a workspace, team or project, send the scope with each request and check it in `auth`. A URL path is the clearest way. Serve the agents from a route with the workspace in it:
+
+```ts app/api/w/[workspace]/agents/[name]/route.ts
+import { createRouteHandler } from "useloom/next";
+import { agents } from "@/.loom/agents";
+
+export const { GET, POST, DELETE } = createRouteHandler(agents);
+```
+
+`createRouteHandler` reads only `name`, so any other segments are yours. `auth` reads the workspace from the URL and checks that the signed-in user is a member:
+
+```ts agents/support/agent.ts
+export default defineAgent({
+  model,
+  store,
+  auth: async (request) => {
+    const session = await getSession(request);
+    if (!session) return null;
+    const workspaceId = new URL(request.url).pathname.split("/")[3]; // /api/w/<workspace>/agents/<name>
+    const member = await db.members.find({ workspaceId, userId: session.userId });
+    if (!member) throw new Response("Not a member of this workspace", { status: 403 });
+    return { userId: session.userId, workspaceId, role: member.role, tools: member.enabledTools };
+  },
+  owner: (user) => `${user.workspaceId}:${user.userId}`,
+});
+```
+
+Point the client at the route:
+
+```tsx
+const chat = useAgent("support", { api: `/api/w/${workspaceId}/agents/support` });
+<AgentPanel agent="support" api={`/api/w/${workspaceId}/agents/support`} />
+```
+
+The browser remembers its current thread per endpoint, so switching workspaces resumes that workspace's own conversation.
+
+A header works too, with `useAgent`'s `headers` option (`{ headers: { "x-workspace": workspaceId } }`), read in `auth` with `request.headers.get("x-workspace")`. Either way, the URL or header is only a claim: `auth` must check membership before returning it.
 
 ## Recipes
 
@@ -34,7 +103,7 @@ A session cookie, with whatever session library your app uses:
 ```ts
 auth: async (request) => {
   const session = await sessions.fromCookie(request.headers.get("cookie"));
-  return session ? { id: session.userId, role: session.role } : null;
+  return session ? { userId: session.userId, role: session.role } : null;
 },
 ```
 
@@ -49,7 +118,20 @@ auth: async (request) => {
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
   if (!token) return null;
   const { payload } = await jwtVerify(token, keys).catch(() => ({ payload: null }));
-  return payload?.sub ? { id: payload.sub, role: String(payload.role ?? "member") } : null;
+  return payload?.sub ? { userId: payload.sub, role: String(payload.role ?? "member") } : null;
+},
+```
+
+Supabase Auth, passing the user's access token down so tools and the [Supabase connector](/data#supabase-connector) query as them:
+
+```ts
+auth: async (request) => {
+  const supabase = createServerClient(url, publishableKey, { cookies: cookiesFrom(request) });
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return null;
+  // getSession reads the cookie without verifying it; getClaims verifies the token.
+  const { data } = await supabase.auth.getClaims(session.access_token);
+  return data ? { userId: data.claims.sub, accessToken: session.access_token } : null;
 },
 ```
 
@@ -60,23 +142,26 @@ auth: async (request) => {
   const key = request.headers.get("x-api-key");
   const owner = key ? await apiKeys.lookup(key) : null;
   if (owner?.revoked) throw new Response("This key was revoked", { status: 403 });
-  return owner ? { id: owner.id, role: "service" } : null;
+  return owner ? { userId: owner.id, role: "service" } : null;
 },
 ```
 
+Jobs on your own server don't need `auth` at all: [`agent.run`](/agents#running-on-the-server) runs the agent as a user you name.
+
 ## The caller in tools
 
-Every tool gets the caller as `context.user`, next to `threadId` and the `request`:
+Every tool gets the caller as `context.user`, next to `threadId`, `request` and your [`state`](/agents#per-request-state):
 
 ```ts agents/support/tools/refund.ts
 export default tool({
   description: "Refund an order",
   inputSchema: z.object({ orderId: z.string() }),
-  execute: async ({ orderId }, { context }) => payments.refund(orderId, { by: context.user.id }),
+  execute: async ({ orderId }, { context }) =>
+    payments.refund(orderId, { by: context.user.userId, workspace: context.user.workspaceId }),
 });
 ```
 
-The tool decides what to do with it: call your own API with the user's id, pick the right tenant, or refuse.
+The tool decides what to do with it: call your own API as the user, pick the right tenant, or refuse. `request` is absent when the agent runs with [`agent.run`](/agents#running-on-the-server), so prefer what `auth` put in `context.user` over reading the request again.
 
 ## Type the user once
 
@@ -87,12 +172,12 @@ import "useloom";
 
 declare module "useloom" {
   interface Register {
-    user: { id: string; role: "admin" | "member" };
+    user: { userId: string; workspaceId: string; role: "admin" | "member" };
   }
 }
 ```
 
-Now `auth` must return that type, `context.user.role` is typed in every tool, and `auth` is required on every agent, so `context.user` is never `null`. Without it, `context.user` is `{ id: string } | null`.
+Any object type works; Loom needs no particular field. Now `auth` must return that type, `context.user.role` is typed in every tool, `owner` and `access` get it typed too, and `auth` is required on every agent, so `context.user` is never `null`. Without it, `context.user` is `Record<string, unknown> | null`.
 
 ## Access
 
@@ -105,6 +190,8 @@ export default defineAgent({
   access: {
     refund: (user) => user.role === "admin",
     exportCustomers: (user, { request }) => user.role === "admin" && isOfficeNetwork(request),
+    // tools each person switched on in their settings, loaded by auth
+    sendEmail: (user) => user.tools.includes("sendEmail"),
   },
 });
 ```
@@ -113,3 +200,20 @@ export default defineAgent({
 - A tool can carry its own rule, `tool({ ..., access: (user) => user.role === "admin" })`, which travels with it to every agent that uses it. The agent's `access` overrides it by name. See [Rules on the tool](/agents#rules-on-the-tool).
 - Tools without a rule are open to every caller.
 - Checks that depend on the input, such as refunds above a limit, belong in the tool itself, or in [`approval`](/agents#approvals) when the user should confirm them.
+
+## What Loom guarantees, and what's yours
+
+Loom keeps callers apart where it holds the data:
+
+- **Threads.** Saved, loaded, listed and deleted only under the caller's `owner` key. A public agent never lists threads.
+- **History.** With a store, the server's copy is the record: the browser sends only its newest message, and can't rewrite or forge earlier turns or tool results.
+- **Approvals.** Signed, so a browser can't approve a call the server never asked about. See [Approvals](/agents#approvals).
+- **Tools.** `access` removes tools before the model sees them, and a call to a removed tool is refused.
+- **Commands and mentions.** Prompts and mention context are built on the server, with the caller.
+
+The rest depends on your code:
+
+- `auth` returns only what the server verified. Never copy a workspace, role or user id from the request into it without checking it.
+- `owner` includes every boundary your app has.
+- Tools check access to the records they touch, with `context.user`. The model chooses tool inputs, so a tool that reads "order 42" must check that order 42 belongs to this caller.
+- `context`'s `client` hints (the page the user is on) are never used for access.
