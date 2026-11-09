@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Highlight } from "./highlight";
-import { Icon } from "./icon";
-import { Window } from "./window";
+import { FileText, Folder, FolderOpen } from "lucide-react";
+import { Highlight, Window } from "./ui";
 
 // A tree, top to bottom: folders are labels, files are tabs.
 const TREE = [
@@ -138,7 +137,7 @@ export function AgentFiles() {
     <div className="grid overflow-hidden rounded-xl border border-border bg-code md:grid-cols-[260px_1fr]">
       <div className="border-b border-border p-3 font-mono text-[13px] md:border-r md:border-b-0">
         <p className="flex items-center gap-2 px-2 pb-2 text-muted">
-          <Icon name="folder_open" size={16} />
+          <FolderOpen size={16} />
           your-app
         </p>
         <ul role="tablist" aria-label="Project files" aria-orientation="vertical">
@@ -150,7 +149,7 @@ export function AgentFiles() {
                 className="flex items-center gap-2 py-1.5 pr-2 text-muted"
                 style={{ paddingLeft: 8 + (node.depth + 1) * 14 }}
               >
-                <Icon name="folder" size={16} filled />
+                <Folder size={16} />
                 {node.folder}/
               </li>
             ) : (
@@ -160,12 +159,12 @@ export function AgentFiles() {
                   role="tab"
                   aria-selected={node === active}
                   onClick={() => setActive(node)}
-                  className={`flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left transition-colors ${
+                  className={`flex w-full items-center gap-2 rounded-full py-1.5 pr-2 text-left transition-colors ${
                     node === active ? "bg-subtle text-foreground" : "text-muted hover:text-foreground"
                   }`}
                   style={{ paddingLeft: 8 + (node.depth + 1) * 14 }}
                 >
-                  <Icon name="description" size={16} />
+                  <FileText size={16} />
                   <span className="truncate">{node.name}</span>
                 </button>
               </li>

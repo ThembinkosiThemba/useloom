@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import { withLoom } from "useloom/next/plugin";
 
 // The docs are a separate Blume app built with base "/docs" (see ../docs).
 // In production, set DOCS_URL to the docs deployment; without it /docs is not proxied.
@@ -41,4 +40,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withLoom(nextConfig);
+export default nextConfig;

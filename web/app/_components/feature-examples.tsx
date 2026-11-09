@@ -1,13 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Highlight } from "./highlight";
-import { Icon, type IconName } from "./icon";
-import { Window } from "./window";
+import {
+  AppWindow,
+  ArrowRight,
+  Brain,
+  Code,
+  Database,
+  History,
+  LockKeyhole,
+  type LucideIcon,
+  ShieldCheck,
+  SquareSlash,
+  Workflow,
+} from "lucide-react";
+import { Highlight, Window } from "./ui";
 
 interface Example {
   id: string;
-  icon: IconName;
+  icon: LucideIcon;
   label: string;
   title: string;
   body: string;
@@ -20,7 +31,7 @@ interface Example {
 const EXAMPLES: Example[] = [
   {
     id: "users",
-    icon: "lock_person",
+    icon: LockKeyhole,
     label: "Your users",
     title: "Agents that know who's asking",
     body: "Hand Loom your app's session once. Every tool gets the signed-in user, typed, access rules decide which tools each caller gets, and context tells the model who it's helping and where they are.",
@@ -41,7 +52,7 @@ const EXAMPLES: Example[] = [
   },
   {
     id: "approvals",
-    icon: "verified_user",
+    icon: ShieldCheck,
     label: "Approvals",
     title: "Nothing risky runs without a yes",
     body: "Put the rule on the tool, typed by its input, and the agent stops to ask before it runs. Approve and Deny come built into the UI, and the server signs every answer, so an approval can't be forged from the browser.",
@@ -58,7 +69,7 @@ const EXAMPLES: Example[] = [
   },
   {
     id: "toolsets",
-    icon: "account_tree",
+    icon: Workflow,
     label: "Toolsets",
     title: "A hundred tools, a few at a time",
     body: "Group tools in folders and files as your product grows. A toolset keeps a folder's tools out of each call until the model loads it, so large agents stay fast, cheap and accurate.",
@@ -76,7 +87,7 @@ defineAgent({
   },
   {
     id: "typed",
-    icon: "code",
+    icon: Code,
     label: "Typed client",
     title: "Typed from the tool to the screen",
     body: "Loom generates types from your agents folder. Agent names are checked, and every tool call in the browser is typed by its tool's input and output.",
@@ -92,7 +103,7 @@ for (const part of message.parts) {
   },
   {
     id: "threads",
-    icon: "history",
+    icon: History,
     label: "Threads",
     title: "Conversations that stick",
     body: "One line saves every thread to a SQLite file. Refresh the page or restart the server and the conversation picks up where it left off. With auth, threads follow their owner across devices: a user, or a user in one workspace, as you decide.",
@@ -110,7 +121,7 @@ const { messages, threads, openThread } = useAgent("support", { listThreads: tru
   },
   {
     id: "data",
-    icon: "database",
+    icon: Database,
     label: "Your data",
     title: "Your data, with your users' permissions",
     body: "Connectors turn a data source into tools. The Supabase connector reads your schema from the database and queries with the caller's own client. It refuses tables row-level security would not protect, and tables are read-only unless you allow writes.",
@@ -131,7 +142,7 @@ defineAgent({
   },
   {
     id: "models",
-    icon: "neurology",
+    icon: Brain,
     label: "Any model",
     title: "Any model, no middleman",
     body: "Built on the AI SDK: pass any model it supports, or your own. Calls go straight to the provider you chose. No gateway, no model registry, no extra hop.",
@@ -150,7 +161,7 @@ defineAgent({ model: local("llama4") });`,
   },
   {
     id: "composer",
-    icon: "bolt",
+    icon: SquareSlash,
     label: "Commands",
     title: "/ commands and @ mentions",
     body: "Define commands and mentions on the agent and the message box offers them as the user types. They run on your server, so @ can mean an order, a page or a customer in your product.",
@@ -176,7 +187,12 @@ export function FeatureExamples() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[300px_1fr]">
-      <div role="tablist" aria-label="Capabilities" aria-orientation="vertical" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:flex-col lg:overflow-visible">
+      <div
+        role="tablist"
+        aria-label="Capabilities"
+        aria-orientation="vertical"
+        className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:flex-col lg:overflow-visible"
+      >
         {EXAMPLES.map((e) => (
           <button
             key={e.id}
@@ -184,24 +200,35 @@ export function FeatureExamples() {
             role="tab"
             aria-selected={e.id === id}
             onClick={() => setId(e.id)}
-            className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-              e.id === id ? "bg-subtle text-foreground shadow-[inset_0_0_0_1px_var(--border)]" : "text-muted hover:text-foreground"
+            className={`flex shrink-0 items-center gap-3 rounded-full px-4 py-2.5 text-left text-sm transition-colors ${
+              e.id === id
+                ? "bg-subtle text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                : "text-muted hover:text-foreground"
             }`}
           >
-            <Icon name={e.icon} size={20} filled={e.id === id} />
+            <e.icon size={18} />
             <span className="font-medium">{e.label}</span>
           </button>
         ))}
       </div>
 
       <div role="tabpanel" className="min-w-0">
-        <h3 className="text-2xl font-semibold tracking-tight">{active.title}</h3>
-        <p className="mt-3 max-w-2xl leading-relaxed text-muted">{active.body}</p>
-        <a href={active.docs} className="mt-3 inline-flex items-center gap-1 text-sm font-medium hover:underline">
+        <h3 className="text-2xl font-semibold tracking-tight">
+          {active.title}
+        </h3>
+        <p className="mt-3 max-w-2xl leading-relaxed text-muted">
+          {active.body}
+        </p>
+        <a
+          href={active.docs}
+          className="mt-3 inline-flex items-center gap-1 text-sm font-medium hover:underline"
+        >
           Read the docs
-          <Icon name="arrow_forward" size={16} />
+          <ArrowRight size={16} />
         </a>
-        <div className={`mt-6 grid gap-3 ${active.preview ? "xl:grid-cols-[1fr_280px]" : ""}`}>
+        <div
+          className={`mt-6 grid gap-3 ${active.preview ? "xl:grid-cols-[1fr_280px]" : ""}`}
+        >
           <Window title={active.file}>
             <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-6">
               <code>
@@ -210,8 +237,10 @@ export function FeatureExamples() {
             </pre>
           </Window>
           {active.preview ? (
-            <Window title="What your user sees" icon="web_asset">
-              <div className="flex flex-1 items-center justify-center p-5">{active.preview}</div>
+            <Window title="What your user sees" icon={AppWindow}>
+              <div className="flex flex-1 items-center justify-center p-5">
+                {active.preview}
+              </div>
             </Window>
           ) : null}
         </div>
@@ -224,17 +253,27 @@ export function FeatureExamples() {
 function ApprovalPreview() {
   return (
     <div aria-hidden className="w-full space-y-3 text-sm">
-      <div className="ml-auto w-fit max-w-[85%] rounded-2xl bg-subtle px-3 py-2">Order A-1042 is two weeks late. Can I get a refund?</div>
+      <div className="ml-auto w-fit max-w-[85%] rounded-2xl bg-subtle px-3 py-2">
+        Order A-1042 is two weeks late. Can I get a refund?
+      </div>
       <div className="rounded-xl border border-border bg-background p-3">
         <div className="flex items-center gap-2 font-mono text-xs">
-          <Icon name="verified_user" size={16} />
+          <ShieldCheck size={16} />
           refund
         </div>
-        <p className="mt-1 font-mono text-xs text-muted">orderId: &quot;A-1042&quot;</p>
-        <p className="mt-2 text-xs text-muted">This needs your approval before it runs.</p>
+        <p className="mt-1 font-mono text-xs text-muted">
+          orderId: &quot;A-1042&quot;
+        </p>
+        <p className="mt-2 text-xs text-muted">
+          This needs your approval before it runs.
+        </p>
         <div className="mt-3 flex gap-2 text-xs">
-          <span className="rounded-md bg-accent px-2.5 py-1 font-medium text-accent-foreground">Approve</span>
-          <span className="rounded-md border border-border px-2.5 py-1">Deny</span>
+          <span className="rounded-full bg-accent px-3 py-1 font-medium text-accent-foreground">
+            Approve
+          </span>
+          <span className="rounded-full border border-border px-3 py-1">
+            Deny
+          </span>
         </div>
       </div>
     </div>
@@ -247,7 +286,9 @@ function ComposerPreview() {
       <div className="mb-2 rounded-xl border border-border bg-background p-1 shadow-sm">
         <div className="flex items-center gap-2 rounded-lg bg-subtle px-2.5 py-2">
           <span className="font-mono text-xs">/summarize</span>
-          <span className="truncate text-xs text-muted">Summarize this ticket</span>
+          <span className="truncate text-xs text-muted">
+            Summarize this ticket
+          </span>
         </div>
         <div className="flex items-center gap-2 px-2.5 py-2">
           <span className="font-mono text-xs">/help</span>

@@ -1,51 +1,66 @@
-import { AgentTrigger } from "useloom/ui";
+import {
+  AppWindow,
+  ArrowRight,
+  BookOpen,
+  CircleCheck,
+  CircleMinus,
+  FolderOpen,
+  LayoutDashboard,
+  type LucideIcon,
+  MessageCircle,
+  Package,
+  PanelRight,
+  Shrink,
+} from "lucide-react";
 import { AgentFiles } from "./_components/agent-files";
-import { AskLoomPanel } from "./_components/ask-loom";
-import { CopyCommand } from "./_components/copy-command";
-import { CopyPrompt } from "./_components/copy-prompt";
+import { CopyCommand, CopyPrompt } from "./_components/controls";
 import { FeatureExamples } from "./_components/feature-examples";
-import { Highlight } from "./_components/highlight";
 import { HeroTerminal } from "./_components/hero-terminal";
-import { LoomMark } from "./_components/logo";
-import { Icon, type IconName } from "./_components/icon";
-import { SiteFooter } from "./_components/site-footer";
-import { SiteHeader } from "./_components/site-header";
+import { SiteFooter, SiteHeader } from "./_components/site";
+import { Highlight } from "./_components/ui";
+import { CREATE_COMMAND } from "@/lib/utils";
 
-const CREATE = "npx useloom@latest create my-app";
+const STACK = [
+  "AI SDK",
+  "Anthropic",
+  "OpenAI",
+  "Google",
+  "Mistral",
+  "OpenRouter",
+  "Next.js",
+  "React",
+  "SQLite",
+  "Supabase",
+];
 
-const STACK = ["AI SDK", "Anthropic", "OpenAI", "Google", "Mistral", "OpenRouter", "Next.js", "React", "SQLite", "Supabase"];
-
-const LAYOUTS: { name: string; icon: IconName; body: string; code: string; frame: "panel" | "widget" | "inline" }[] = [
+const LAYOUTS: {
+  name: string;
+  icon: LucideIcon;
+  body: string;
+  code: string;
+  frame: "panel" | "widget" | "inline";
+}[] = [
   {
     name: "Panel",
-    icon: "view_sidebar",
+    icon: PanelRight,
     body: "Docked beside your product, on every page. Pushes the page aside or slides over it.",
     code: `<AgentPanel agent="support" />`,
     frame: "panel",
   },
   {
     name: "Widget",
-    icon: "widgets",
+    icon: MessageCircle,
     body: "A floating window over your product, opened from a launcher in the corner.",
     code: `<AgentWidget agent="support" />`,
     frame: "widget",
   },
   {
     name: "Inline",
-    icon: "web_asset",
+    icon: AppWindow,
     body: "The agent in a page or card of its own. It fills its container.",
     code: `<AgentInline agent="support" />`,
     frame: "inline",
   },
-];
-
-// The real files behind the Ask Loom agent on this page.
-const ASK_FILES = [
-  { name: "instructions.md", note: "Read the docs before answering" },
-  { name: "agent.ts", note: "Haiku, commands, @ docs mentions, approvals" },
-  { name: "tools/search-docs.ts", note: "Find the sections that answer a question" },
-  { name: "tools/read-doc.ts", note: "Read one docs page" },
-  { name: "tools/draft-issue.ts", note: "Draft a GitHub issue, after you approve" },
 ];
 
 const INCLUDED = [
@@ -59,7 +74,12 @@ const INCLUDED = [
   "Agent folders and codegen",
 ];
 
-const LEFT_OUT = ["Retrieval and embeddings", "Evals", "Workflow engines", "Hosted platforms"];
+const LEFT_OUT = [
+  "Retrieval and embeddings",
+  "Evals",
+  "Workflow engines",
+  "Hosted platforms",
+];
 
 export default function Home() {
   return (
@@ -68,42 +88,52 @@ export default function Home() {
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="relative overflow-hidden">
-          <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-0" />
-          <div className="relative mx-auto max-w-6xl px-4 pt-20 pb-20 text-center sm:px-6 sm:pt-28">
-            <h1 className="display mx-auto max-w-4xl text-5xl font-semibold sm:text-7xl">
-              A fully capable agent in one command.
-            </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted">
-              Loom is the TypeScript framework for agents inside the product you already run. Your
-              users, your data and your UI, wired to any model on the AI SDK.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-              <a
-                href="/docs/quickstart"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
-              >
-                Get started
-                <Icon name="arrow_forward" size={16} />
-              </a>
-              <CopyCommand command={CREATE} />
-              <CopyPrompt />
-            </div>
+        <section className="mx-auto max-w-6xl px-4 pt-20 pb-24 text-center sm:px-6 sm:pt-32">
+          <a
+            href="https://github.com/ThembinkosiThemba/useloom"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-subtle py-1 pr-3 pl-1 text-xs font-medium text-muted transition-colors hover:text-foreground"
+          >
+            <span className="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">
+              Open source
+            </span>
+            Built on the AI SDK
+            <ArrowRight size={14} />
+          </a>
+          <h1 className="display mx-auto mt-8 max-w-5xl text-6xl font-semibold sm:text-8xl">
+            A fully capable agent in one command.
+          </h1>
+          <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl">
+            Loom is the TypeScript framework for agents inside the product you
+            already run. Your users, your data and your UI, wired to any model
+            on the AI SDK.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="/docs/quickstart"
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
+            >
+              Get started
+              <ArrowRight size={16} />
+            </a>
+            <CopyCommand command={CREATE_COMMAND} />
+            <CopyPrompt />
+          </div>
 
-            <div className="mt-16">
-              <HeroTerminal />
-              <p className="mt-4 text-sm text-muted">
-                Then open localhost:3000: a chat with your agent, a tool, saved threads and the route
-                that serves it.
-              </p>
-            </div>
+          <div className="mt-20">
+            <HeroTerminal />
+            <p className="mt-5 text-sm text-muted">
+              Then open localhost:3000: a chat with your agent, a tool, saved
+              threads and the route that serves it.
+            </p>
           </div>
         </section>
 
         {/* Works with */}
         <section className="border-y border-border">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-3 px-4 py-6 sm:px-6">
-            <span className="text-xs font-medium tracking-wider text-muted uppercase">Works with</span>
+            <span className="text-xs font-medium tracking-wider text-muted uppercase">
+              Works with
+            </span>
             {STACK.map((name) => (
               <span key={name} className="font-mono text-sm text-muted">
                 {name}
@@ -115,7 +145,7 @@ export default function Home() {
         {/* An agent is a folder */}
         <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <SectionHeading
-            icon="folder_open"
+            icon={FolderOpen}
             eyebrow="Conventions"
             title="An agent is a folder."
             body="Instructions in Markdown, tools in TypeScript, one route for every agent, and the UI that talks to it. Loom generates the wiring as you add files."
@@ -129,7 +159,7 @@ export default function Home() {
         <section className="border-t border-border">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <SectionHeading
-              icon="package_2"
+              icon={Package}
               eyebrow="One package"
               title="Everything an agent in your product needs."
               body="Auth, approvals, threads, data and models, from the server to the message box. Each one is a few lines on the agent."
@@ -145,26 +175,34 @@ export default function Home() {
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <div className="flex flex-wrap items-end justify-between gap-6">
               <SectionHeading
-                icon="side_navigation"
+                icon={LayoutDashboard}
                 eyebrow="useloom/ui"
                 title="Put the agent where your users work."
                 body="Three layouts with tool calls, approvals, past chats, attachments and voice built in. No CSS to import; theme them with variables."
               />
-              <a href="/ui" className="inline-flex items-center gap-1 text-sm font-medium hover:underline">
+              <a
+                href="/docs/layouts"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium transition-colors hover:bg-subtle"
+              >
                 See them live
-                <Icon name="arrow_forward" size={16} />
+                <ArrowRight size={16} />
               </a>
             </div>
             <div className="mt-12 grid gap-4 md:grid-cols-3">
               {LAYOUTS.map((layout) => (
-                <div key={layout.name} className="flex flex-col overflow-hidden rounded-xl border border-border">
+                <div
+                  key={layout.name}
+                  className="flex flex-col overflow-hidden rounded-xl border border-border"
+                >
                   <LayoutFrame kind={layout.frame} />
                   <div className="flex flex-1 flex-col border-t border-border p-5">
                     <h3 className="flex items-center gap-2 font-medium">
-                      <Icon name={layout.icon} size={20} />
+                      <layout.icon size={18} />
                       {layout.name}
                     </h3>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{layout.body}</p>
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
+                      {layout.body}
+                    </p>
                     <pre className="mt-4 overflow-x-auto rounded-lg border border-border bg-code px-3 py-2 font-mono text-xs">
                       <Highlight code={layout.code} lang="tsx" />
                     </pre>
@@ -175,51 +213,11 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Ask Loom */}
-        <section id="ask" className="border-t border-border bg-subtle">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2">
-            <div>
-              <SectionHeading
-                icon="forum"
-                eyebrow="Live"
-                title="This page has an agent."
-                body="Ask Loom answers from the docs, with code. It's a Loom agent in a panel, the same one you'd put in your product: / for commands, @ to point at a docs page, and it asks before drafting an issue."
-              />
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <AgentTrigger agent="ask" className="loom-hero-trigger" icon={<LoomMark size={18} />}>
-                  Ask Loom
-                </AgentTrigger>
-                <span className="text-sm text-muted">
-                  or press <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs">⌘K</kbd>{" "}
-                  / <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs">Ctrl K</kbd>
-                </span>
-              </div>
-            </div>
-            <div className="rounded-xl border border-border bg-background p-3 font-mono text-[13px]">
-              <p className="flex items-center gap-2 px-2 pt-1 pb-3 text-muted">
-                <Icon name="folder" size={16} filled />
-                agents/ask/
-              </p>
-              <ul className="divide-y divide-border">
-                {ASK_FILES.map((file) => (
-                  <li key={file.name} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-2 py-2.5">
-                    <span className="flex items-center gap-2">
-                      <Icon name="description" size={16} className="self-center text-muted" />
-                      {file.name}
-                    </span>
-                    <span className="font-sans text-xs text-muted">{file.note}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
         {/* Small on purpose */}
         <section className="border-t border-border">
           <div className="mx-auto grid max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2">
             <SectionHeading
-              icon="hub"
+              icon={Shrink}
               eyebrow="Scope"
               title="Small on purpose."
               body="Loom gets an agent from your server to your users and stops there. Everything else you build on top with the AI SDK and the tools you already use, and anything you don't import is never bundled."
@@ -230,7 +228,7 @@ export default function Home() {
                 <ul className="space-y-2.5 text-sm">
                   {INCLUDED.map((item) => (
                     <li key={item} className="flex items-center gap-2">
-                      <Icon name="check_circle" size={18} filled className="text-success" />
+                      <CircleCheck size={16} className="text-success" />
                       {item}
                     </li>
                   ))}
@@ -241,7 +239,7 @@ export default function Home() {
                 <ul className="space-y-2.5 text-sm text-muted">
                   {LEFT_OUT.map((item) => (
                     <li key={item} className="flex items-center gap-2">
-                      <Icon name="do_not_disturb_on" size={18} />
+                      <CircleMinus size={16} />
                       {item}
                     </li>
                   ))}
@@ -252,21 +250,19 @@ export default function Home() {
         </section>
 
         {/* Final call */}
-        <section className="relative overflow-hidden border-t border-border">
-          <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-0" />
-          <div className="relative mx-auto flex max-w-6xl flex-col items-center gap-8 px-4 py-28 text-center sm:px-6">
-            <Icon name="rocket_launch" size={32} />
-            <h2 className="display max-w-3xl text-4xl font-semibold sm:text-6xl">
+        <section className="border-t border-border">
+          <div className="mx-auto flex max-w-6xl flex-col items-center gap-10 px-4 py-32 text-center sm:px-6">
+            <h2 className="display max-w-4xl text-5xl font-semibold sm:text-7xl">
               Ship an agent your users can actually talk to.
             </h2>
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <CopyCommand command={CREATE} />
+              <CopyCommand command={CREATE_COMMAND} />
               <CopyPrompt />
               <a
                 href="/docs/quickstart"
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-medium transition-colors hover:bg-subtle"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-background px-5 text-sm font-medium transition-colors hover:bg-subtle"
               >
-                <Icon name="menu_book" size={18} />
+                <BookOpen size={16} />
                 Read the quickstart
               </a>
             </div>
@@ -275,18 +271,17 @@ export default function Home() {
       </main>
 
       <SiteFooter />
-      <AskLoomPanel />
     </div>
   );
 }
 
 function SectionHeading({
-  icon,
+  icon: Icon,
   eyebrow,
   title,
   body,
 }: {
-  icon: IconName;
+  icon: LucideIcon;
   eyebrow: string;
   title: string;
   body: string;
@@ -294,11 +289,11 @@ function SectionHeading({
   return (
     <div className="max-w-2xl">
       <p className="mb-4 inline-flex items-center gap-2 font-mono text-xs text-muted">
-        <Icon name={icon} size={16} />
+        <Icon size={14} />
         {eyebrow}
       </p>
-      <h2 className="display text-3xl font-semibold sm:text-5xl">{title}</h2>
-      <p className="mt-4 leading-relaxed text-muted">{body}</p>
+      <h2 className="display text-4xl font-semibold sm:text-5xl">{title}</h2>
+      <p className="mt-4 text-lg leading-relaxed text-muted">{body}</p>
     </div>
   );
 }
@@ -317,7 +312,9 @@ function LayoutFrame({ kind }: { kind: "panel" | "widget" | "inline" }) {
   return (
     <div aria-hidden className="relative h-44 bg-subtle p-4">
       <div className="flex h-full gap-3 rounded-lg border border-border bg-background p-3">
-        <div className={`flex flex-col gap-2 ${kind === "panel" ? "flex-1" : "w-full"}`}>
+        <div
+          className={`flex flex-col gap-2 ${kind === "panel" ? "flex-1" : "w-full"}`}
+        >
           <div className={`${line} w-1/3 bg-foreground/30`} />
           {kind === "inline" ? (
             <div className="mx-auto mt-1 h-full w-4/5">{agent}</div>
@@ -332,7 +329,11 @@ function LayoutFrame({ kind }: { kind: "panel" | "widget" | "inline" }) {
         </div>
         {kind === "panel" ? <div className="w-2/5">{agent}</div> : null}
       </div>
-      {kind === "widget" ? <div className="absolute right-6 bottom-6 h-24 w-28 shadow-lg">{agent}</div> : null}
+      {kind === "widget" ? (
+        <div className="absolute right-6 bottom-6 h-24 w-28 shadow-lg">
+          {agent}
+        </div>
+      ) : null}
     </div>
   );
 }
