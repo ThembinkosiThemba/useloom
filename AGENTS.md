@@ -1,20 +1,24 @@
 # Loom
 
-Loom is a full-stack TypeScript framework for building AI agents on the AI SDK. This repo holds the landing site, the docs, and (soon) the framework packages.
+Loom is a design kit for agents built on [eve](https://eve.dev): chat, tool and interaction components with their own visual identity, installed as source through a shadcn-compatible registry (`npx shadcn add @loom/<item>`). This repo holds the registry, the landing site and the docs.
 
 ## Layout
 
-- `web/` — Next.js 16 landing site. Rewrites `/docs/*` to the docs app.
+- `registry/` — kit source. `_seed/` holds the framework-era chat UI as reference only (not built); delete it once ported.
+- `web/` — Next.js landing site. Rewrites `/docs/*` to the docs app.
 - `docs/` — Blume docs site served under `/docs` (`deployment.base`), content in `docs/content/`.
-- `examples/next/` — example app: two agents (Anthropic, Google). Keys go in `examples/next/.env.local` (see `.env.example`). `pnpm dev:example` → http://localhost:3001
-- `packages/useloom/` — the framework (published to npm as `useloom`). `templates/next` is the starter `loom create` copies; it is a workspace project (`loom-starter`) so CI builds it. Keep it minimal and working.
-- `.github/workflows/ci.yml` — CI: framework checks, app builds, and `loom create` per provider against the packed local package.
-- `.changeset/` — release notes. Add a changeset (`pnpm changeset`) for any user-facing change to `useloom`.
-- `specs/` — local only (gitignored), includes `tracker.md` (scoped work items with checkboxes). Read `specs/overview.md`, `specs/architecture.md`, and `specs/decisions.md` before making design changes. Log new decisions in `specs/decisions.md`.
+- `.github/workflows/ci.yml` — CI builds docs and web.
+- `specs/` — local only (gitignored). Read `specs/overview.md`, `specs/architecture.md`, and `specs/decisions.md` before design changes. Log new decisions in `specs/decisions.md`.
+
+## Workflow
+
+- Work is tracked in GitHub issues. The pinned tracking issue (#19) links every issue; add new issues to it.
+- Start from an issue, work on a `feat/*` branch (one branch can close several issues), open a PR that closes them (`Closes #n`), then tick the box in the tracking issue.
+- Commits are authored by the repo owner only. No co-author trailers.
 
 ## Commands
 
-`make` lists common tasks (dev, check, release, rollback). Or run from the repo root with pnpm:
+`make` lists common tasks. Or run from the repo root with pnpm:
 
 - `pnpm dev` — web (http://localhost:3000) and docs together
 - `pnpm dev:web`, `pnpm dev:docs` — one at a time
@@ -22,7 +26,8 @@ Loom is a full-stack TypeScript framework for building AI agents on the AI SDK. 
 
 ## Conventions
 
-- Keep scope narrow: no RAG, embeddings, evals, or workflow engines in core (see `specs/overview.md`).
-- Optional integrations are subpath exports with optional peer dependencies.
+- Components take plain props. Only the eve adapter imports `eve`.
+- Components read only from design tokens; no hard-coded colors, radii or durations.
+- Interactive widgets are keyboard-operable with correct ARIA; use `@ui-sdk/*` behaviors for the hard ones.
 - Marketing copy never names competitors.
 - The web app styles itself with Blume-matching tokens in `web/app/globals.css` so the landing page and `/docs` look like one site.
