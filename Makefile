@@ -15,7 +15,7 @@ PKG     := useloom
 PKG_DIR := packages/useloom
 CURRENT  = $(shell node -p "require('./$(PKG_DIR)/package.json').version")
 
-.PHONY: help install dev dev-web dev-docs dev-example check test typecheck build \
+.PHONY: help install dev dev-web dev-docs check test typecheck build \
         changeset release-patch release-minor release-major version publish \
         undo-version rollback undeprecate unpublish guard-clean
 
@@ -41,9 +41,6 @@ dev-web: ## Run the landing site only
 
 dev-docs: ## Run the docs only
 	pnpm dev:docs
-
-dev-example: ## Run the example app (keys in examples/next/.env.local)
-	pnpm dev:example
 
 typecheck: ## Typecheck the framework
 	pnpm --filter $(PKG) typecheck

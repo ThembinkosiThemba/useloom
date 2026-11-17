@@ -10,7 +10,6 @@
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "pnpm --filter useloom build && changeset publish",
-    "dev:example": "pnpm --filter example-next dev",
     "push": "node scripts/push.mjs"
   },
   "packageManager": "pnpm@11.18.0",
