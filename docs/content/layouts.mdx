@@ -89,8 +89,10 @@ The agent in a card of its own, for a help page, a dashboard tile or a modal. It
 
 ## Page
 
-The agent as the whole page, with an optional sidebar beside it, such as your list of past conversations. The sidebar hides on small screens.
+The agent as the whole page, with an optional sidebar beside it, such as your list of past conversations. It fills its container, so give that the height. The sidebar hides on small screens.
 
 ```tsx
-<LoomPage chat={chat} sidebar={<Conversations />} />
+<div className="h-dvh">
+  <LoomPage chat={chat} sidebar={<Conversations />} />
+</div>
 ```

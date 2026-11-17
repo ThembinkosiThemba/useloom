@@ -18,11 +18,12 @@ The `loom-` prefix keeps the kit's tokens apart from your app's own shadcn token
 | `--loom-surface` | Cards: tool calls, interactions, the composer |
 | `--loom-border` | Borders and dividers |
 | `--loom-ring` | Focus rings |
-| `--loom-accent`, `--loom-accent-fg` | Primary buttons, links, the launcher |
-| `--loom-accent-soft` | Selected options, hovered suggestions |
+| `--loom-accent`, `--loom-accent-fg` | Primary actions, the send button, the launcher. Ink by default |
+| `--loom-accent-soft` | Quiet fills |
 | `--loom-user`, `--loom-user-fg` | The person's own messages |
 | `--loom-success`, `--loom-warning`, `--loom-danger` | Call and interaction states |
-| `--loom-danger-soft` | The error notice's background |
+| `--loom-danger-soft` | A quiet error fill, for your own parts |
+| `--loom-signal`, `--loom-signal-fg` | One loud color, for the moments you want noticed; the kit itself uses it sparingly |
 | `--loom-shadow` | Floating surfaces: the widget, the composer |
 | `--loom-radius`, `--loom-radius-sm` | Containers and controls |
 | `--loom-ease` | Every transition's curve |
@@ -34,13 +35,13 @@ Edit the values the install added to your CSS, or override them after:
 ```css title="app/globals.css"
 :root {
   --loom-accent: oklch(0.55 0.17 160);
-  --loom-accent-soft: oklch(0.95 0.04 160);
+  --loom-accent-fg: oklch(0.99 0 0);
   --loom-radius: 0.5rem;
 }
 
 .dark {
   --loom-accent: oklch(0.75 0.14 160);
-  --loom-accent-soft: oklch(0.3 0.06 160);
+  --loom-accent-fg: oklch(0.16 0 0);
 }
 ```
 
