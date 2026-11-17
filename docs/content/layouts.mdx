@@ -1,201 +1,98 @@
 ---
 title: Layouts
-description: Put an agent on screen with a docked panel, a floating widget, or an inline chat. Styled, themeable, and ready for React, Next.js, and TanStack Start.
+description: Put the agent beside your product, over it, inside a page, or as a page of its own.
 ---
 
-`useloom/ui` has three ready-made layouts. Each one is a complete chat: streaming replies, tool calls, approvals, past chats, and a message box.
+Each layout wraps a [thread](/components#thread) and takes all of its props, so `chat`, `title`, `empty`, `tools` and `labels` work the same everywhere.
 
-<Tabs syncKey="package-manager" hash={false}>
-<Tab title="pnpm">
-
-```bash
-pnpm add useloom streamdown
-```
-
-</Tab>
-<Tab title="npm">
-
-```bash
-npm install useloom streamdown
-```
-
-</Tab>
-<Tab title="bun">
-
-```bash
-bun add useloom streamdown
-```
-
-</Tab>
-</Tabs>
-
-Replies are rendered with [Streamdown](https://streamdown.ai), which handles Markdown that is still streaming. It is an optional dependency: install it only if you use `useloom/ui`.
+| Layout | Item | Use it for |
+| --- | --- | --- |
+| `LoomPanel` | `panel` | A panel docked to the side, beside the page |
+| `LoomWidget` | `widget` | A floating window from a corner launcher |
+| `LoomInline` | `inline` | A card inside a page |
+| `LoomPage` | `page` | The agent as the whole page |
 
 ## Panel
 
-A panel docked to the side of the page, like an assistant built into your product. Put it in your root layout to have it on every page:
+Docked to the end of the page (the right, in left-to-right languages). The page stays usable while it's open, and on phones it can be swiped away.
 
-```tsx app/layout.tsx
-import { AgentPanel } from "useloom/ui";
+```bash
+npx shadcn@latest add https://loom.mkhonta.com/r/panel.json
+```
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+```tsx
+"use client";
+
+import { LoomPanel, LoomPanelTrigger, createLoomPanelController } from "@/components/loom/panel";
+import { useLoomEve } from "@/lib/loom/eve";
+import { useState } from "react";
+
+export function Assistant() {
+  const chat = useLoomEve({ agent: "support" });
+  const [panel] = useState(createLoomPanelController);
   return (
-    <html lang="en">
-      <body>
-        {children}
-        <AgentPanel agent="support" />
-      </body>
-    </html>
+    <>
+      <LoomPanelTrigger controller={panel}>Ask support</LoomPanelTrigger>
+      <LoomPanel chat={chat} controller={panel} shortcut="mod+k" />
+    </>
   );
 }
 ```
 
-| Prop | Default | Does |
-| --- | --- | --- |
-| `side` | `"right"` | Which edge it docks to. |
-| `width` | `400` | Width in pixels. |
-| `mode` | `"overlay"` | `"push"` also makes room for the panel by padding `<body>`, on screens wider than 640px. |
-| `shortcut` | `"mod+k"` | Toggles it. `mod` is ⌘ on Mac and Ctrl elsewhere. `false` turns it off. |
-| `launcher` | `true` | Loom's round button that opens it. Set `false` and open it from your own UI with [`AgentTrigger`](#openers). |
-| `icon` | Loom's terminal mark | The agent's icon: on the launcher, and on this panel's [openers](#openers) that have none of their own. Any element. |
-| `id` | the agent's name | Names it for openers. Set it when a page has two layouts for one agent. |
-| `open`, `defaultOpen`, `onOpenChange` | | Control it from your own state, or set where it starts. |
+<TypeTable
+  type={{
+    side: { type: '"start" | "end"', default: '"end"', description: "The edge it docks to, following the writing direction." },
+    width: { type: "number", default: "420", description: "Width in pixels on screens wide enough for it." },
+    launcher: { type: "boolean", default: "false", description: "Shows a floating button that opens it." },
+    shortcut: { type: "string", description: 'Keyboard shortcut that toggles it, like `"mod+k"`: ⌘ on Apple platforms, Ctrl elsewhere.' },
+    controller: { type: "LoomPanelController", description: "Shares open state with your own triggers. Create one with `createLoomPanelController()`." },
+    open: { type: "boolean", description: "Controls whether it's open." },
+    defaultOpen: { type: "boolean" },
+    onOpenChange: { type: "(open: boolean) => void" },
+  }}
+/>
 
 ## Widget
 
-A floating window for the agent, opened from Loom's launcher or from your own [opener](#openers). On small screens it fills the screen.
+A floating window above the page, opened from a launcher in the corner. It stays open while people use the page behind it, keeps its conversation while closed, and becomes a sheet on small touch screens.
+
+```bash
+npx shadcn@latest add https://loom.mkhonta.com/r/widget.json
+```
 
 ```tsx
-<AgentWidget agent="support" position="bottom-right" />
+<LoomWidget chat={chat} position="bottom-right" shortcut="mod+j" />
 ```
 
-`position` is `"bottom-right"`, `"bottom-left"`, `"top-right"` or `"top-left"`; use a top corner when an opener in your navigation opens it. It takes the same `launcher`, `icon`, `id`, `shortcut` and `open` props as the panel (no shortcut by default). Escape closes it and focus returns to whatever opened it.
+To open it from your own button as well, share a controller the same way as the panel's: `createLoomWidgetController()` and `LoomWidgetTrigger`. Set `launcher={false}` to open it only from your own buttons.
 
-## Openers
-
-Put the agent's opener wherever it belongs in your product: the navigation, a toolbar, next to a form. `AgentTrigger` opens and closes the panel or widget for that agent.
-
-```tsx app/layout.tsx
-import { AgentPanel, AgentTrigger } from "useloom/ui";
-
-<header>
-  <nav>
-    <a href="/orders">Orders</a>
-    <AgentTrigger agent="support">Ask support</AgentTrigger>
-  </nav>
-</header>
-<AgentPanel agent="support" launcher={false} />
-```
-
-It renders a button with the agent's icon and your label, and sets `aria-expanded`. Style it with `className`. Without a label it is an icon button labelled "Open assistant".
-
-The icon is the panel's or widget's `icon`, so set it once there; otherwise Loom's terminal mark. `icon={<YourIcon />}` on a trigger replaces it for that trigger, and `icon={false}` hides it. Any element works, from any icon library:
-
-```tsx
-import { Bot } from "lucide-react";
-
-<AgentPanel agent="support" launcher={false} icon={<Bot size={22} />} />
-<AgentTrigger agent="support">Ask support</AgentTrigger> {/* shows the Bot icon */}
-
-// Google's Material Symbols, loaded as a font:
-<AgentWidget agent="support" icon={<span className="material-symbols-rounded">smart_toy</span>} />
-```
-
-Icons inside a trigger are sized to it (16px).
-
-For a control of your own, use the hook:
-
-```tsx
-import { useAgentOpener } from "useloom/ui";
-
-const { open, setOpen, toggle } = useAgentOpener("support");
-```
-
-`AgentIcon`, Loom's terminal mark, is exported too, for your own buttons.
+<TypeTable
+  type={{
+    position: { type: '"bottom-right" | "bottom-left"', default: '"bottom-right"', description: "Corner for the launcher and the window." },
+    launcher: { type: "boolean", default: "true", description: "Shows the floating launcher." },
+    icon: { type: "ReactNode", description: "The launcher's icon." },
+    shortcut: { type: "string", description: "Keyboard shortcut that toggles it." },
+    controller: { type: "LoomWidgetController", description: "Shares open state with your own triggers." },
+    open: { type: "boolean" },
+    defaultOpen: { type: "boolean" },
+    onOpenChange: { type: "(open: boolean) => void" },
+  }}
+/>
 
 ## Inline
 
-A chat that fills its container, for a page or a card of its own. Give the container a height.
+The agent in a card of its own, for a help page, a dashboard tile or a modal. It's 600px tall by default; set the height with `className`.
 
 ```tsx
-<div style={{ height: 600 }}>
-  <AgentInline agent="support" />
+<LoomInline chat={chat} className="h-[480px]" />
+```
+
+## Page
+
+The agent as the whole page, with an optional sidebar beside it, such as your list of past conversations. It fills its container, so give that the height. The sidebar hides on small screens.
+
+```tsx
+<div className="h-dvh">
+  <LoomPage chat={chat} sidebar={<Conversations />} />
 </div>
 ```
-
-## Shared props
-
-All three take these, plus `useAgent`'s options (`api`, `headers`, `threadId`, `persist`, `context`).
-
-| Prop | Does |
-| --- | --- |
-| `agent` | The agent's name, as in `agents/<name>`. Checked against your agents once the [registry](/agents#the-registry) is generated. |
-| `context` | Where the user is, sent with every message, e.g. `{{ page: pathname }}`. The agent's [`context`](/agents#context) reads it. A hint, never trusted for access. |
-| `title` | Header text. |
-| `suggestions` | Prompts shown on an empty chat. Clicking one sends it. |
-| `history` | Show past chats. Default `true`; needs a [store](/data). With `auth`, the list comes from the server; without it, from the threads this browser started. |
-| `labels` | Replace any built-in text, for example to translate it. |
-| `renderTool` | `(part, { approve, deny }) => ReactNode`. Render a tool call your own way; return `undefined` for the built-in card. |
-| `renderText` | `(text) => ReactNode`. Render reply text yourself instead of with Streamdown. |
-| `theme` | `"system"` (default), `"light"` or `"dark"`. |
-| `className` | Added to the layout's root element. |
-
-Tool calls that need [approval](/agents#approvals) show Approve and Deny buttons, and the message box waits until the request is answered.
-
-## Composer
-
-The message box is a rounded input with an attach button, a mic, and a send button that turns into stop while a reply streams. What it offers comes from the agent:
-
-- **"@"** suggests the agent's [mentions](/agents#mentions), searched on the server as you type.
-- **"/"** lists the agent's [commands](/agents#commands), plus the built-in `/new`.
-- **Attach** takes the files the agent's [`attachments`](/agents#voice-and-attachments) setting allows: pick, paste, or drop them.
-- **Mic** uses the agent's transcription model, or the browser's dictation.
-
-Arrow keys move through a menu, Enter or Tab picks, Escape closes it.
-
-| Prop | Default | Does |
-| --- | --- | --- |
-| `attachments` | `true` | Show the attach button. |
-| `voice` | `true` | Show the mic. |
-| `onCommand` | | `(name, args) => boolean`. Handle a "/" command in the browser; return `true` to keep it from being sent. |
-
-```tsx
-<AgentPanel
-  agent="support"
-  onCommand={(name, args) => {
-    if (name === "docs") {
-      router.push(`/docs?q=${encodeURIComponent(args)}`);
-      return true;
-    }
-  }}
-/>
-```
-
-## Theming
-
-The layouts style themselves; there is no CSS file to import and no Tailwind to set up. Set any of these variables anywhere above the component, for example on `:root`:
-
-```css
-:root {
-  --loom-accent: #4f46e5;
-  --loom-accent-fg: #fff;
-  --loom-radius: 10px;
-  --loom-font: "Inter", sans-serif;
-}
-```
-
-| Variable | Used for |
-| --- | --- |
-| `--loom-bg`, `--loom-fg` | Background and text. |
-| `--loom-muted` | Secondary text. |
-| `--loom-border` | Borders. |
-| `--loom-surface` | Your messages, code blocks, hover states. |
-| `--loom-accent`, `--loom-accent-fg` | Buttons and the launcher. |
-| `--loom-danger` | Errors. |
-| `--loom-radius`, `--loom-font`, `--loom-shadow` | Shape, type, and depth. |
-
-With `theme="system"`, the layouts follow the operating system, and a `dark` or `light` class or `data-theme` attribute on a parent element. Loom's styles live in a CSS layer between a reset and utility classes, so any rule in your own stylesheet, and Tailwind utility classes on Loom's components, win without `!important`.
-
-## Building your own
-
-For a layout of your own, use `useAgent` from `useloom/react` directly: it returns the messages, the send and stop functions, approvals, and past chats. See [Quickstart](/quickstart#chat-from-the-client).

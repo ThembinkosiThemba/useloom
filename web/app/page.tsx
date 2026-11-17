@@ -1,84 +1,65 @@
-import {
-  AppWindow,
-  ArrowRight,
-  BookOpen,
-  CircleCheck,
-  CircleMinus,
-  FolderOpen,
-  LayoutDashboard,
-  type LucideIcon,
-  MessageCircle,
-  Package,
-  PanelRight,
-  Shrink,
-} from "lucide-react";
-import { AgentFiles } from "./_components/agent-files";
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { CopyCommand, CopyPrompt } from "./_components/controls";
-import { FeatureExamples } from "./_components/feature-examples";
-import { HeroTerminal } from "./_components/hero-terminal";
+import {
+  ApprovalPreview,
+  LiveThread,
+  QuestionPreview,
+  SignInPreview,
+  StatusPreview,
+  ToolCallsPreview,
+} from "./_components/live";
 import { SiteFooter, SiteHeader } from "./_components/site";
 import { Highlight } from "./_components/ui";
-import { CREATE_COMMAND } from "@/lib/utils";
+import { INSTALL_COMMAND, REGISTRY } from "@/lib/utils";
 
-const STACK = [
-  "AI SDK",
-  "Anthropic",
-  "OpenAI",
-  "Google",
-  "Mistral",
-  "OpenRouter",
-  "Next.js",
-  "React",
-  "SQLite",
-  "Supabase",
-];
-
-const LAYOUTS: {
-  name: string;
-  icon: LucideIcon;
-  body: string;
-  code: string;
-  frame: "panel" | "widget" | "inline";
-}[] = [
+const LAYOUTS = [
   {
     name: "Panel",
-    icon: PanelRight,
-    body: "Docked beside your product, on every page. Pushes the page aside or slides over it.",
-    code: `<AgentPanel agent="support" />`,
-    frame: "panel",
+    body: "Docked beside your product. The page stays usable while it's open.",
+    code: "<LoomPanel chat={chat} />",
   },
   {
     name: "Widget",
-    icon: MessageCircle,
-    body: "A floating window over your product, opened from a launcher in the corner.",
-    code: `<AgentWidget agent="support" />`,
-    frame: "widget",
+    body: "A floating window from a launcher or any button of yours. A sheet on phones.",
+    code: "<LoomWidget chat={chat} />",
   },
   {
     name: "Inline",
-    icon: AppWindow,
-    body: "The agent in a page or card of its own. It fills its container.",
-    code: `<AgentInline agent="support" />`,
-    frame: "inline",
+    body: "A card inside a page: a help center, a dashboard tile, an onboarding step.",
+    code: "<LoomInline chat={chat} />",
+  },
+  {
+    name: "Page",
+    body: "The agent as the whole page, with room for your own sidebar.",
+    code: "<LoomPage chat={chat} />",
   },
 ];
 
-const INCLUDED = [
-  "Agent runtime and streaming",
-  "One route for every agent",
-  "Typed users in every tool",
-  "Per-user access and approvals",
-  "Saved threads in SQLite",
-  "Data connectors",
-  "Panel, widget and inline UI",
-  "Agent folders and codegen",
-];
+const STEPS = [
+  {
+    title: "Add the components",
+    body: "The thread and everything it renders land in your project as files.",
+    lang: "bash",
+    code: INSTALL_COMMAND.replace(" https", " \\\n  https"),
+  },
+  {
+    title: "Connect your agent",
+    body: "useLoomEve works with eve: it takes useEveAgent's options and returns what the kit renders.",
+    lang: "tsx",
+    code: `const chat = useLoomEve({ agent: "support" });
 
-const LEFT_OUT = [
-  "Retrieval and embeddings",
-  "Evals",
-  "Workflow engines",
-  "Hosted platforms",
+return <LoomThread chat={chat} />;`,
+  },
+  {
+    title: "Make it yours",
+    body: "Render any tool as your own UI, or edit the files like the rest of your app.",
+    lang: "tsx",
+    code: `<LoomThread
+  chat={chat}
+  tools={{ get_order: (call) => <Order {...call.output} /> }}
+/>`,
+  },
 ];
 
 export default function Home() {
@@ -87,184 +68,149 @@ export default function Home() {
       <SiteHeader />
 
       <main className="flex-1">
-        {/* Hero */}
-        <section className="mx-auto max-w-6xl px-4 pt-20 pb-24 text-center sm:px-6 sm:pt-32">
-          <a
-            href="https://github.com/ThembinkosiThemba/useloom"
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-subtle py-1 pr-3 pl-1 text-xs font-medium text-muted transition-colors hover:text-foreground"
-          >
-            <span className="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">
-              Open source
-            </span>
-            Built on the AI SDK
-            <ArrowRight size={14} />
-          </a>
-          <h1 className="display mx-auto mt-8 max-w-5xl text-6xl font-semibold sm:text-8xl">
-            A fully capable agent in one command.
-          </h1>
-          <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl">
-            Loom is the TypeScript framework for agents inside the product you
-            already run. Your users, your data and your UI, wired to any model
-            on the AI SDK.
-          </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-            <a
-              href="/docs/quickstart"
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
-            >
-              Get started
-              <ArrowRight size={16} />
-            </a>
-            <CopyCommand command={CREATE_COMMAND} />
-            <CopyPrompt />
+        <Frame className="border-b">
+          <div className="grid items-center gap-16 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:px-12 lg:pt-24 lg:pb-28">
+            <div>
+              <h1 className="max-w-[12ch] text-5xl font-medium tracking-[-0.045em] text-balance sm:text-7xl">
+                The interface for your agents
+              </h1>
+              <p className="mt-7 max-w-[42ch] text-lg/8 text-pretty text-muted">
+                Chat, tool calls, approvals and sign-ins as components you
+                install into your app and own. Connect them with one hook and
+                your agent looks like it belongs in your product.
+              </p>
+              <CopyCommand
+                className="mt-9"
+                command={`npx shadcn@latest add ${REGISTRY}/thread.json`}
+              />
+              <div className="mt-5 flex items-center gap-6 text-sm">
+                <Link
+                  href="/components"
+                  className="inline-flex items-center gap-1.5 font-medium transition-opacity hover:opacity-70"
+                >
+                  Browse components
+                  <ArrowRight size={15} />
+                </Link>
+                <CopyPrompt />
+              </div>
+            </div>
+            <figure className="m-0">
+              {/* A solid block offset behind the demo, like a misregistered print. */}
+              <div className="relative">
+                <div aria-hidden className="absolute inset-0 rounded-xl" />
+                <LiveThread />
+              </div>
+              <figcaption className="mt-8 text-sm/6 text-muted">
+                The real components with a scripted agent. Approve or deny the
+                refund, or ask it something.
+              </figcaption>
+            </figure>
           </div>
+        </Frame>
 
-          <div className="mt-20">
-            <HeroTerminal />
-            <p className="mt-5 text-sm text-muted">
-              Then open localhost:3000: a chat with your agent, a tool, saved
-              threads and the route that serves it.
-            </p>
+        <Frame className="border-b">
+          <Heading
+            title="Every part an agent streams"
+            body="Replies, reasoning, files, tool calls, approvals, questions and sign-ins each have a component. Kinds the kit doesn't know yet still render from the fields every request shares."
+          />
+          <div className="grid border-t border-border lg:grid-cols-2">
+            <Cell label="Tool calls" className="lg:border-r">
+              <ToolCallsPreview />
+            </Cell>
+            <Cell label="Approvals">
+              <ApprovalPreview />
+            </Cell>
+            <Cell label="Questions" className="border-t lg:border-r">
+              <QuestionPreview />
+            </Cell>
+            <Cell label="Sign-in" className="border-t">
+              <SignInPreview />
+            </Cell>
+            <Cell label="Status" className="border-t lg:col-span-2">
+              <div className="max-w-xl">
+                <StatusPreview />
+              </div>
+            </Cell>
           </div>
-        </section>
+        </Frame>
 
-        {/* Works with */}
-        <section className="border-y border-border">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-3 px-4 py-6 sm:px-6">
-            <span className="text-xs font-medium tracking-wider text-muted uppercase">
-              Works with
-            </span>
-            {STACK.map((name) => (
-              <span key={name} className="font-mono text-sm text-muted">
-                {name}
-              </span>
+        <Frame className="border-b">
+          <Heading
+            title="Where your users already are"
+            body="Four layouts around the same conversation. Open the panel or the widget from any button of your own."
+          />
+          <div className="grid border-t border-border sm:grid-cols-2 lg:grid-cols-4">
+            {LAYOUTS.map((layout, i) => (
+              <div
+                key={layout.name}
+                className={`flex flex-col gap-2 p-5 sm:p-8 ${i > 0 ? "max-sm:border-t" : ""} ${i % 2 === 1 ? "sm:border-l" : ""} ${i > 1 ? "sm:max-lg:border-t" : ""} ${i === 2 ? "lg:border-l" : ""} border-border`}
+              >
+                <p className="font-mono text-xs tracking-wider text-muted uppercase">
+                  0{i + 1}
+                </p>
+                <h3 className="mt-2 text-xl/7 font-medium tracking-[-0.015em]">
+                  {layout.name}
+                </h3>
+                <p className="text-sm/6 text-pretty text-muted">
+                  {layout.body}
+                </p>
+                <code className="mt-auto pt-6 font-mono text-[13px]">
+                  <Highlight code={layout.code} lang="tsx" />
+                </code>
+              </div>
             ))}
           </div>
-        </section>
+        </Frame>
 
-        {/* An agent is a folder */}
-        <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-          <SectionHeading
-            icon={FolderOpen}
-            eyebrow="Conventions"
-            title="An agent is a folder."
-            body="Instructions in Markdown, tools in TypeScript, one route for every agent, and the UI that talks to it. Loom generates the wiring as you add files."
+        <Frame className="border-b">
+          <Heading
+            title="Three steps to a working agent"
+            body={`Any app with shadcn and Tailwind v4. The registry lives at ${REGISTRY.replace("https://", "")}.`}
           />
-          <div className="mt-12">
-            <AgentFiles />
-          </div>
-        </section>
-
-        {/* Capabilities */}
-        <section className="border-t border-border">
-          <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-            <SectionHeading
-              icon={Package}
-              eyebrow="One package"
-              title="Everything an agent in your product needs."
-              body="Auth, approvals, threads, data and models, from the server to the message box. Each one is a few lines on the agent."
-            />
-            <div className="mt-12">
-              <FeatureExamples />
-            </div>
-          </div>
-        </section>
-
-        {/* Layouts */}
-        <section className="border-t border-border">
-          <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-              <SectionHeading
-                icon={LayoutDashboard}
-                eyebrow="useloom/ui"
-                title="Put the agent where your users work."
-                body="Three layouts with tool calls, approvals, past chats, attachments and voice built in. No CSS to import; theme them with variables."
-              />
-              <a
-                href="/docs/layouts"
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium transition-colors hover:bg-subtle"
+          <ol className="grid border-t border-border lg:grid-cols-3">
+            {STEPS.map((step, i) => (
+              <li
+                key={step.title}
+                className={`flex min-w-0 flex-col gap-2 p-5 sm:p-8 ${i > 0 ? "max-lg:border-t lg:border-l" : ""} border-border`}
               >
-                See them live
-                <ArrowRight size={16} />
-              </a>
-            </div>
-            <div className="mt-12 grid gap-4 md:grid-cols-3">
-              {LAYOUTS.map((layout) => (
-                <div
-                  key={layout.name}
-                  className="flex flex-col overflow-hidden rounded-xl border border-border"
-                >
-                  <LayoutFrame kind={layout.frame} />
-                  <div className="flex flex-1 flex-col border-t border-border p-5">
-                    <h3 className="flex items-center gap-2 font-medium">
-                      <layout.icon size={18} />
-                      {layout.name}
-                    </h3>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
-                      {layout.body}
-                    </p>
-                    <pre className="mt-4 overflow-x-auto rounded-lg border border-border bg-code px-3 py-2 font-mono text-xs">
-                      <Highlight code={layout.code} lang="tsx" />
-                    </pre>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+                <p className="font-mono text-xs tracking-wider text-muted uppercase">
+                  {i + 1} · Step
+                </p>
+                <h3 className="mt-2 text-xl/7 font-medium tracking-[-0.015em]">
+                  {step.title}
+                </h3>
+                <p className="text-sm/6 text-pretty text-muted">{step.body}</p>
+                <pre className="mt-5 overflow-x-auto rounded-md bg-code px-4 py-3.5 font-mono text-[12.5px] leading-relaxed">
+                  <Highlight code={step.code} lang={step.lang} />
+                </pre>
+              </li>
+            ))}
+          </ol>
+        </Frame>
 
-        {/* Small on purpose */}
-        <section className="border-t border-border">
-          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2">
-            <SectionHeading
-              icon={Shrink}
-              eyebrow="Scope"
-              title="Small on purpose."
-              body="Loom gets an agent from your server to your users and stops there. Everything else you build on top with the AI SDK and the tools you already use, and anything you don't import is never bundled."
-            />
-            <div className="grid gap-6 sm:grid-cols-2">
-              <div className="rounded-xl border border-border p-5">
-                <p className="mb-4 text-sm font-medium">In Loom</p>
-                <ul className="space-y-2.5 text-sm">
-                  {INCLUDED.map((item) => (
-                    <li key={item} className="flex items-center gap-2">
-                      <CircleCheck size={16} className="text-success" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-xl border border-border p-5">
-                <p className="mb-4 text-sm font-medium">On top of Loom</p>
-                <ul className="space-y-2.5 text-sm text-muted">
-                  {LEFT_OUT.map((item) => (
-                    <li key={item} className="flex items-center gap-2">
-                      <CircleMinus size={16} />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Final call */}
-        <section className="border-t border-border">
-          <div className="mx-auto flex max-w-6xl flex-col items-center gap-10 px-4 py-32 text-center sm:px-6">
-            <h2 className="display max-w-4xl text-5xl font-semibold sm:text-7xl">
-              Ship an agent your users can actually talk to.
+        <section>
+          <div className="mx-auto flex max-w-7xl flex-col items-start px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
+            <h2 className="max-w-[14ch] text-5xl font-medium tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
+              Give your agent a face
             </h2>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <CopyCommand command={CREATE_COMMAND} />
-              <CopyPrompt />
-              <a
-                href="/docs/quickstart"
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-background px-5 text-sm font-medium transition-colors hover:bg-subtle"
+            <p className="mt-6 max-w-[44ch] text-lg/8 text-pretty text-muted">
+              Install the thread, connect it with one hook, and change anything
+              you like. It's your code.
+            </p>
+            <div className="mt-10 flex flex-wrap items-center gap-6">
+              <Link
+                href="/docs/installation"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97]"
               >
-                <BookOpen size={16} />
-                Read the quickstart
-              </a>
+                Read the docs
+                <ArrowRight size={16} />
+              </Link>
+              <Link
+                href="/components"
+                className="text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-foreground"
+              >
+                Browse components
+              </Link>
             </div>
           </div>
         </section>
@@ -275,65 +221,49 @@ export default function Home() {
   );
 }
 
-function SectionHeading({
-  icon: Icon,
-  eyebrow,
-  title,
-  body,
+/** One section of the page, separated from the next by a soft rule. */
+function Frame({
+  className = "",
+  children,
 }: {
-  icon: LucideIcon;
-  eyebrow: string;
-  title: string;
-  body: string;
+  className?: string;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="max-w-2xl">
-      <p className="mb-4 inline-flex items-center gap-2 font-mono text-xs text-muted">
-        <Icon size={14} />
-        {eyebrow}
-      </p>
-      <h2 className="display text-4xl font-semibold sm:text-5xl">{title}</h2>
-      <p className="mt-4 text-lg leading-relaxed text-muted">{body}</p>
+    <section className={`border-border ${className}`}>
+      <div className="mx-auto max-w-7xl">{children}</div>
+    </section>
+  );
+}
+
+function Heading({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="flex flex-col gap-5 px-5 py-16 sm:px-8 lg:px-12 lg:py-24">
+      <h2 className="max-w-[20ch] text-4xl font-medium tracking-[-0.04em] text-balance sm:text-5xl lg:text-6xl">
+        {title}
+      </h2>
+      <p className="max-w-[54ch] text-lg/8 text-balance text-muted">{body}</p>
     </div>
   );
 }
 
-/** A wireframe of a product page, with the agent placed the way each layout places it. */
-function LayoutFrame({ kind }: { kind: "panel" | "widget" | "inline" }) {
-  const line = "h-2 rounded-full bg-border";
-  const agent = (
-    <div className="flex h-full flex-col gap-1.5 rounded-md border border-border bg-background p-2">
-      <div className="h-1.5 w-1/2 rounded-full bg-foreground/60" />
-      <div className="ml-auto h-3 w-3/4 rounded-md bg-subtle" />
-      <div className="h-3 w-5/6 rounded-md bg-subtle" />
-      <div className="mt-auto h-3 rounded-md border border-border" />
-    </div>
-  );
+function Cell({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div aria-hidden className="relative h-44 bg-subtle p-4">
-      <div className="flex h-full gap-3 rounded-lg border border-border bg-background p-3">
-        <div
-          className={`flex flex-col gap-2 ${kind === "panel" ? "flex-1" : "w-full"}`}
-        >
-          <div className={`${line} w-1/3 bg-foreground/30`} />
-          {kind === "inline" ? (
-            <div className="mx-auto mt-1 h-full w-4/5">{agent}</div>
-          ) : (
-            <>
-              <div className={`${line} w-5/6`} />
-              <div className={`${line} w-2/3`} />
-              <div className={`${line} w-3/4`} />
-              <div className={`${line} w-1/2`} />
-            </>
-          )}
-        </div>
-        {kind === "panel" ? <div className="w-2/5">{agent}</div> : null}
-      </div>
-      {kind === "widget" ? (
-        <div className="absolute right-6 bottom-6 h-24 w-28 shadow-lg">
-          {agent}
-        </div>
-      ) : null}
+    <div
+      className={`flex min-w-0 flex-col gap-6 border-border p-5 sm:p-8 lg:p-10 ${className}`}
+    >
+      <p className="font-mono text-xs tracking-wider text-muted uppercase">
+        {label}
+      </p>
+      {children}
     </div>
   );
 }

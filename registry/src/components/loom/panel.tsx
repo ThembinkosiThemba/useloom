@@ -71,7 +71,7 @@ export function LoomPanel({
           aria-label={labels.open}
           className={cx(
             "fixed bottom-5 z-40 inline-grid size-13 place-items-center rounded-full bg-loom-accent text-loom-accent-fg shadow-loom",
-            "transition-[scale,background-color] duration-200 ease-loom hover:scale-105 hover:bg-loom-accent/90 active:scale-95",
+            "transition-[scale,background-color] duration-150 ease-loom hover:opacity-90 active:scale-[0.96]",
             "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-loom-ring",
             side === "start" ? "left-5" : "right-5",
           )}

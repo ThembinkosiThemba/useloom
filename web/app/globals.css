@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* The site renders the kit itself (registry/src) for its live examples. */
+@source "../../registry/src";
+@source "../../registry/node_modules/streamdown/dist/*.js";
+
 /*
  * Tokens mirror Blume's defaults so the landing page and /docs read as one site.
  * Each is light-dark(): the theme switcher sets data-theme on <html> (shared with the docs);
@@ -7,14 +11,17 @@
  */
 :root {
   color-scheme: light dark;
-  --background: light-dark(oklch(100% 0 0), oklch(8.5% 0 0));
-  --foreground: light-dark(oklch(14.5% 0 0), oklch(96% 0 0));
-  --muted: light-dark(oklch(50% 0 0), oklch(66% 0 0));
-  --subtle: light-dark(oklch(97% 0 0), oklch(13% 0 0));
-  --border: light-dark(oklch(88% 0.006 260 / 0.72), oklch(24% 0 0 / 0.8));
-  --code: light-dark(oklch(99% 0 0), oklch(12% 0 0));
-  --accent: light-dark(oklch(14.5% 0 0), oklch(96% 0 0));
-  --accent-foreground: light-dark(oklch(100% 0 0), oklch(8.5% 0 0));
+  --background: light-dark(oklch(0.985 0.004 95), oklch(0.145 0.004 95));
+  --foreground: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --muted: light-dark(oklch(0.5 0.008 95), oklch(0.68 0.008 95));
+  --subtle: light-dark(oklch(0.955 0.005 95), oklch(0.19 0.004 95));
+  --border: light-dark(oklch(0.925 0.005 95), oklch(0.235 0.004 95));
+  --code: light-dark(oklch(0.965 0.005 95), oklch(0.18 0.004 95));
+  --accent: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --accent-foreground: light-dark(oklch(0.985 0.004 95), oklch(0.145 0.004 95));
+  /* The one loud color: the band behind the demo and the primary copy action. */
+  --signal: oklch(0.91 0.2 122);
+  --signal-foreground: oklch(0.19 0.006 95);
   --syntax-keyword: light-dark(oklch(50% 0.17 300), oklch(76% 0.13 300));
   --syntax-string: light-dark(oklch(50% 0.13 150), oklch(78% 0.13 150));
   --syntax-comment: light-dark(oklch(62% 0 0), oklch(56% 0 0));
@@ -23,6 +30,53 @@
   --success: light-dark(oklch(52% 0.14 150), oklch(76% 0.15 150));
   --scrollbar: light-dark(oklch(14.5% 0 0 / 0.18), oklch(96% 0 0 / 0.16));
   --scrollbar-hover: light-dark(oklch(14.5% 0 0 / 0.36), oklch(96% 0 0 / 0.32));
+
+  /* Loom's theme, as the registry's `theme` item installs it (registry/registry.json), in
+     light-dark() so it follows this site's theme switcher. Keep the two in step. */
+  --loom-bg: light-dark(oklch(0.985 0.004 95), oklch(0.165 0.004 95));
+  --loom-fg: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-muted: light-dark(oklch(0.53 0.008 95), oklch(0.69 0.008 95));
+  --loom-subtle: light-dark(oklch(0.955 0.005 95), oklch(0.21 0.004 95));
+  --loom-surface: light-dark(oklch(0.995 0.002 95), oklch(0.19 0.004 95));
+  --loom-border: light-dark(oklch(0.92 0.005 95), oklch(0.255 0.004 95));
+  --loom-ring: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-accent: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-accent-fg: light-dark(oklch(0.985 0.004 95), oklch(0.165 0.004 95));
+  --loom-accent-soft: light-dark(oklch(0.94 0.005 95), oklch(0.24 0.004 95));
+  --loom-user: light-dark(oklch(0.935 0.005 95), oklch(0.25 0.004 95));
+  --loom-user-fg: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-success: light-dark(oklch(0.58 0.14 150), oklch(0.75 0.15 150));
+  --loom-warning: light-dark(oklch(0.7 0.15 70), oklch(0.8 0.14 75));
+  --loom-danger: light-dark(oklch(0.57 0.2 28), oklch(0.7 0.18 28));
+  --loom-danger-soft: light-dark(oklch(0.96 0.02 28), oklch(0.25 0.04 28));
+  --loom-signal: oklch(0.91 0.2 122);
+  --loom-signal-fg: oklch(0.19 0.006 95);
+  --loom-shadow: 0 1px 1px oklch(0.19 0.006 95 / 0.04), 0 24px 48px -24px oklch(0.19 0.006 95 / 0.22);
+  --loom-radius: 0.75rem;
+  --loom-radius-sm: 0.5rem;
+  --loom-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Forces the kit's dark tokens inside one element, whatever the page theme: the demo panel. */
+.loom-dark {
+  color-scheme: dark;
+  --loom-bg: oklch(0.165 0.004 95);
+  --loom-fg: oklch(0.96 0.004 95);
+  --loom-muted: oklch(0.69 0.008 95);
+  --loom-subtle: oklch(0.21 0.004 95);
+  --loom-surface: oklch(0.19 0.004 95);
+  --loom-border: oklch(0.255 0.004 95);
+  --loom-ring: oklch(0.96 0.004 95);
+  --loom-accent: oklch(0.96 0.004 95);
+  --loom-accent-fg: oklch(0.165 0.004 95);
+  --loom-accent-soft: oklch(0.24 0.004 95);
+  --loom-user: oklch(0.25 0.004 95);
+  --loom-user-fg: oklch(0.96 0.004 95);
+  --loom-success: oklch(0.75 0.15 150);
+  --loom-warning: oklch(0.8 0.14 75);
+  --loom-danger: oklch(0.7 0.18 28);
+  --loom-danger-soft: oklch(0.25 0.04 28);
+  --loom-shadow: 0 1px 1px oklch(0 0 0 / 0.3), 0 24px 48px -24px oklch(0 0 0 / 0.6);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -46,6 +100,31 @@
   --color-success: var(--success);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
+
+  --color-loom-bg: var(--loom-bg);
+  --color-loom-fg: var(--loom-fg);
+  --color-loom-muted: var(--loom-muted);
+  --color-loom-subtle: var(--loom-subtle);
+  --color-loom-surface: var(--loom-surface);
+  --color-loom-border: var(--loom-border);
+  --color-loom-ring: var(--loom-ring);
+  --color-loom-accent: var(--loom-accent);
+  --color-loom-accent-fg: var(--loom-accent-fg);
+  --color-loom-accent-soft: var(--loom-accent-soft);
+  --color-loom-user: var(--loom-user);
+  --color-loom-user-fg: var(--loom-user-fg);
+  --color-loom-success: var(--loom-success);
+  --color-loom-warning: var(--loom-warning);
+  --color-loom-danger: var(--loom-danger);
+  --color-loom-danger-soft: var(--loom-danger-soft);
+  --color-loom-signal: var(--loom-signal);
+  --color-loom-signal-fg: var(--loom-signal-fg);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --radius-loom: var(--loom-radius);
+  --radius-loom-sm: var(--loom-radius-sm);
+  --shadow-loom: var(--loom-shadow);
+  --ease-loom: var(--loom-ease);
 }
 
 body {

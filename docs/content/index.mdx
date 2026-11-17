@@ -1,35 +1,49 @@
 ---
 title: Introduction
-description: Loom is a full-stack TypeScript framework for AI agents. An agent is a folder of markdown and TypeScript; Loom supplies the rest.
+description: Loom is a kit of chat, tool and approval components for AI agents, installed into your app as source.
 ---
 
-:::note
-Loom is in early development. APIs may change before 1.0.
-:::
+Loom gives an agent a place in your product: the conversation, the tool calls it makes, the approvals and questions it asks, and the layouts that put it beside your own UI. The components install as files in your project through the shadcn CLI, so you own them and can change anything.
 
-Loom is a full-stack framework for building AI agents in TypeScript. You write an agent as a folder: instructions in markdown, tools in TypeScript. Loom supplies the server, the streaming chat UI, thread storage, and data connectors. It runs on any model and deploys anywhere Node runs.
+Loom works with [eve](https://eve.dev). One hook, `useLoomEve`, connects every component to an eve agent.
 
+```tsx title="app/support.tsx"
+"use client";
+
+import { LoomThread } from "@/components/loom/thread";
+import { useLoomEve } from "@/lib/loom/eve";
+
+export function Support() {
+  const chat = useLoomEve({ agent: "support" });
+  return <LoomThread chat={chat} />;
+}
 ```
-agents/support/
-  instructions.md
-  agent.ts
-  tools/
-    lookup-order.ts
-```
 
-## What Loom does
+## What's in the kit
 
-- **Conventions over wiring.** Drop files into `agents/`, and each agent gets an HTTP endpoint and a client hook.
-- **Any model.** Loom is built on the AI SDK, so every AI SDK provider works, and so does a provider you write yourself.
-- **Your data, safely.** Connectors such as Supabase expose your tables to an agent as tools: allowlisted, read-only by default, with the schema read from your database. Supabase tables that row level security would not protect are refused.
-- **The UI ships too.** A `useAgent` hook and a chat interface you copy into your project and style however you like.
+- **Thread**: a whole conversation from one hook, with a header, messages, live activity and the composer.
+- **Messages**: streamed Markdown replies, reasoning, files, and every tool call and interaction inline.
+- **Tool cards**: each call's state, its input as it streams, and its result or error. Swap in your own UI for any tool.
+- **Interactions**: approvals, questions, free-text answers and sign-ins, answered in place.
+- **Composer**: attachments, sending while the agent works, stop, and recall of the last message.
+- **Layouts**: a side panel, a floating widget, an inline card, and a full page.
+- **Theme**: one set of `loom-*` tokens for color, radius, shadow and motion, in light and dark.
 
-## What Loom leaves out
+## How it fits together
 
-Loom stays small on purpose. Retrieval, embeddings, evals, and workflow engines are not part of the core. Build them on top with the AI SDK directly; Loom will not get in the way.
+Every component renders plain data: a `LoomChat` with the conversation and the commands to change it. `useLoomEve` builds that from eve, and it is the only file in the kit that imports eve. Components never talk to an agent directly, which keeps them easy to preview, test, and drive from anything else.
 
-## Next steps
-
-- [Quickstart](/quickstart): create your first agent.
-- [Agents](/agents): the folder convention in detail.
-- [Models](/models): bring any provider.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Add the components to a shadcn app.
+  </Card>
+  <Card title="Connect eve" icon="plug" href="/eve">
+    What `useLoomEve` takes and returns.
+  </Card>
+  <Card title="Components" icon="blocks" href="/components">
+    Every component and its props.
+  </Card>
+  <Card title="Theming" icon="palette" href="/theming">
+    Change the look with tokens.
+  </Card>
+</CardGroup>

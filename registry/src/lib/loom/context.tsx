@@ -37,6 +37,13 @@ export const defaultLabels = {
   signIn: "Sign in",
   signInCode: "Enter this code",
   openLink: "Open link",
+  kinds: {
+    approval: "Needs approval",
+    question: "Question",
+    "sign-in": "Sign in",
+    budget: "Budget",
+  } as Record<string, string>,
+  asked: "Waiting for you",
   callStates: {
     streaming: "Preparing",
     requested: "Queued",

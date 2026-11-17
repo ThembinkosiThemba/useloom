@@ -7,12 +7,12 @@
     "streamdown@^2.7.1"
   ],
   "registryDependencies": [
-    "@loom/core"
+    "https://loom.mkhonta.com/r/core.json"
   ],
   "files": [
     {
       "path": "registry/src/components/loom/markdown.tsx",
-      "content": "\"use client\";\n\nimport { Streamdown } from \"streamdown\";\n\nimport { cx } from \"@/lib/loom/utils\";\n\nexport interface LoomMarkdownProps {\n  readonly children: string;\n  /** The text is still streaming: Streamdown completes unfinished Markdown and shows a caret. */\n  readonly streaming?: boolean;\n  readonly className?: string;\n}\n\n/** Agent replies as Markdown, safe to render while they stream. */\nexport function LoomMarkdown({ children, streaming = false, className }: LoomMarkdownProps) {\n  return (\n    <Streamdown\n      isAnimating={streaming}\n      caret={streaming ? \"block\" : undefined}\n      className={cx(\n        \"text-[0.9375rem] leading-relaxed text-loom-fg\",\n        \"[&_a]:text-loom-accent [&_a]:underline [&_a]:underline-offset-2\",\n        \"[&_code]:rounded-[0.3rem] [&_code]:bg-loom-subtle [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.875em]\",\n        className,\n      )}\n    >\n      {children}\n    </Streamdown>\n  );\n}\n",
+      "content": "\"use client\";\n\nimport { Streamdown } from \"streamdown\";\n\nimport { cx } from \"@/lib/loom/utils\";\n\nexport interface LoomMarkdownProps {\n  readonly children: string;\n  /** The text is still streaming: Streamdown completes unfinished Markdown and shows a caret. */\n  readonly streaming?: boolean;\n  readonly className?: string;\n}\n\n/** Agent replies as Markdown, safe to render while they stream. */\nexport function LoomMarkdown({ children, streaming = false, className }: LoomMarkdownProps) {\n  return (\n    <Streamdown\n      isAnimating={streaming}\n      caret={streaming ? \"block\" : undefined}\n      className={cx(\n        \"text-[0.9375rem] leading-relaxed text-loom-fg\",\n        \"[&_a]:underline [&_a]:decoration-loom-border [&_a]:underline-offset-4 [&_a:hover]:decoration-loom-fg\",\n        \"[&_:not(pre)>code]:rounded-[0.3rem] [&_:not(pre)>code]:bg-loom-subtle [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]\",\n        className,\n      )}\n    >\n      {children}\n    </Streamdown>\n  );\n}\n",
       "type": "registry:component",
       "target": "@components/loom/markdown.tsx"
     }

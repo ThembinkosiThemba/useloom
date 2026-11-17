@@ -7,7 +7,7 @@
     "lucide-react"
   ],
   "registryDependencies": [
-    "@loom/message"
+    "https://loom.mkhonta.com/r/message.json"
   ],
   "files": [
     {

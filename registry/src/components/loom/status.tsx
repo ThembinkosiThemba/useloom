@@ -1,7 +1,9 @@
 "use client";
 
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
+
+import { LoomShuttle, LoomStateMark } from "@/components/loom/shuttle";
 
 import { useLoom } from "@/lib/loom/context";
 import type { LoomActivity } from "@/lib/loom/types";
@@ -20,20 +22,13 @@ export function LoomActivityLine({ activity, status, className }: LoomActivityLi
   if (!text) return null;
   const waiting = activity.kind === "waiting-on-interaction";
   return (
-    <p role="status" data-slot="loom-activity" data-kind={activity.kind} className={cx("flex items-center gap-2 text-sm text-loom-muted", className)}>
-      {waiting ? (
-        <span aria-hidden className="size-1.5 rounded-full bg-loom-warning" />
-      ) : (
-        <span aria-hidden className="flex gap-1">
-          {[0, 1, 2].map((dot) => (
-            <span key={dot} className="size-1.5 animate-pulse rounded-full bg-loom-accent" style={{ animationDelay: `${dot * 160}ms` }} />
-          ))}
-        </span>
-      )}
+    <p role="status" data-slot="loom-activity" data-kind={activity.kind} className={cx("flex items-center gap-2.5 font-mono text-xs text-loom-muted", className)}>
+      {waiting ? <LoomStateMark state="open" /> : <LoomShuttle className="mx-px" />}
       <span>{text}</span>
     </p>
   );
 }
+
 
 function describe(activity: LoomActivity, labels: ReturnType<typeof useLoom>["labels"]): string | undefined {
   switch (activity.kind) {
@@ -54,7 +49,7 @@ function describe(activity: LoomActivity, labels: ReturnType<typeof useLoom>["la
 
 export interface LoomErrorNoticeProps {
   readonly error: Error | undefined;
-  /** Shows a retry button, e.g. resending the last message or starting a new conversation. */
+  /** Shows a retry action, e.g. resending the last message or starting a new conversation. */
   readonly onRetry?: () => void;
   readonly retryLabel?: string;
   readonly className?: string;
@@ -65,19 +60,18 @@ export function LoomErrorNotice({ error, onRetry, retryLabel, className }: LoomE
   const { labels } = useLoom();
   if (!error) return null;
   return (
-    <div role="alert" data-slot="loom-error" className={cx("flex items-start gap-2.5 rounded-loom bg-loom-danger-soft px-3.5 py-2.5 text-sm text-loom-danger", className)}>
-      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium">{labels.error}</span>
-        {error.message ? <span className="break-words opacity-80">{error.message}</span> : null}
-      </div>
+    <div role="alert" data-slot="loom-error" className={cx("flex flex-col gap-1 text-sm", className)}>
+      <span className="flex items-center gap-2 font-medium text-loom-danger">
+        <LoomStateMark state="failed" className="w-auto" />
+        {labels.error}
+      </span>
+      {error.message ? <span className="pl-[17px] break-words text-loom-muted">{error.message}</span> : null}
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-loom-sm px-2 font-medium hover:bg-loom-danger/10 focus-visible:outline-2 focus-visible:outline-loom-ring"
+          className="mt-1 ml-[17px] self-start text-loom-fg underline decoration-loom-border underline-offset-4 hover:decoration-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring"
         >
-          <RotateCcw aria-hidden className="size-3.5" />
           {retryLabel ?? labels.newSession}
         </button>
       ) : null}
@@ -99,22 +93,23 @@ export interface LoomEmptyStateProps {
 export function LoomEmptyState({ title, description, suggestions, onSuggestion, icon, className }: LoomEmptyStateProps) {
   const { labels } = useLoom();
   return (
-    <div data-slot="loom-empty" className={cx("flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center", className)}>
-      {icon ? <div className="text-loom-accent">{icon}</div> : null}
-      <div className="flex flex-col gap-1.5">
-        <h2 className="text-xl font-semibold tracking-tight text-balance text-loom-fg">{title ?? labels.empty}</h2>
+    <div data-slot="loom-empty" className={cx("flex flex-1 flex-col justify-end gap-6 pt-16 pb-2", className)}>
+      <div className="flex flex-col gap-2">
+        {icon ? <div className="mb-2 text-loom-fg">{icon}</div> : null}
+        <h2 className="text-2xl font-medium tracking-[-0.03em] text-balance text-loom-fg">{title ?? labels.empty}</h2>
         {description ? <p className="max-w-sm text-sm text-pretty text-loom-muted">{description}</p> : null}
       </div>
       {suggestions?.length ? (
-        <ul className="grid w-full max-w-lg gap-2 sm:grid-cols-2">
+        <ul className="flex flex-col border-t border-loom-border">
           {suggestions.map((suggestion) => (
-            <li key={suggestion}>
+            <li key={suggestion} className="border-b border-loom-border">
               <button
                 type="button"
                 onClick={() => onSuggestion?.(suggestion)}
-                className="h-full w-full rounded-loom border border-loom-border bg-loom-surface px-3.5 py-2.5 text-left text-sm text-loom-fg transition-[background-color,border-color,translate] duration-150 ease-loom hover:-translate-y-px hover:border-loom-accent/40 hover:bg-loom-accent-soft focus-visible:outline-2 focus-visible:outline-loom-ring"
+                className="group/suggestion flex w-full items-center gap-3 py-3 text-left text-sm text-loom-muted transition-colors duration-150 hover:text-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring"
               >
-                {suggestion}
+                <span className="flex-1">{suggestion}</span>
+                <ArrowRight aria-hidden className="size-3.5 -translate-x-1 opacity-0 transition-[opacity,translate] duration-150 ease-loom group-hover/suggestion:translate-x-0 group-hover/suggestion:opacity-100" />
               </button>
             </li>
           ))}

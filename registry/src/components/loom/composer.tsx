@@ -104,15 +104,15 @@ export function LoomComposer({ chat, accept = "", maxFileSize = 10 * 1024 * 1024
         add(event.dataTransfer.files);
       }}
       className={cx(
-        "mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-loom border border-loom-border bg-loom-surface p-2 shadow-loom",
-        "transition-[border-color,box-shadow] duration-150 ease-loom focus-within:border-loom-accent/50 focus-within:ring-3 focus-within:ring-loom-ring/15",
+        "mx-auto flex w-full max-w-3xl flex-col gap-1 rounded-loom border border-loom-border bg-loom-surface p-2",
+        "transition-[border-color] duration-150 ease-loom focus-within:border-loom-fg/40",
         className,
       )}
     >
       {files.length > 0 ? (
         <ul className="flex flex-wrap gap-2 px-1 pt-1">
           {files.map((attachment) => (
-            <li key={attachment.id} className="flex h-9 items-center gap-2 rounded-loom-sm border border-loom-border bg-loom-subtle pr-1 pl-1.5 text-xs">
+            <li key={attachment.id} className="flex h-9 items-center gap-2 rounded-loom-sm bg-loom-subtle pr-1 pl-1.5 text-xs">
               {attachment.preview ? (
                 <img src={attachment.preview} alt="" className="size-6 rounded-[0.3rem] object-cover" />
               ) : (
@@ -197,7 +197,7 @@ function roundButton(kind: "send" | "stop"): string {
   return cx(
     "inline-grid size-8 place-items-center rounded-full transition-[background-color,opacity,scale] duration-150 ease-loom active:scale-95",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-loom-ring disabled:opacity-35",
-    kind === "send" ? "bg-loom-accent text-loom-accent-fg hover:bg-loom-accent/90" : "bg-loom-fg text-loom-bg hover:bg-loom-fg/85",
+    kind === "send" ? "bg-loom-accent text-loom-accent-fg hover:opacity-85" : "bg-loom-subtle text-loom-fg hover:bg-loom-border/70",
   );
 }
 

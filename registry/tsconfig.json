@@ -13,5 +13,8 @@
     "isolatedModules": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src"]
+  "include": ["src"],
+  // eve is not installed here (it is heavy and only this adapter imports it); it is checked
+  // against eve's published types separately and in the playground (#9).
+  "exclude": ["src/lib/loom/eve.ts"]
 }

@@ -19,8 +19,8 @@ export function LoomMarkdown({ children, streaming = false, className }: LoomMar
       caret={streaming ? "block" : undefined}
       className={cx(
         "text-[0.9375rem] leading-relaxed text-loom-fg",
-        "[&_a]:text-loom-accent [&_a]:underline [&_a]:underline-offset-2",
-        "[&_code]:rounded-[0.3rem] [&_code]:bg-loom-subtle [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.875em]",
+        "[&_a]:underline [&_a]:decoration-loom-border [&_a]:underline-offset-4 [&_a:hover]:decoration-loom-fg",
+        "[&_:not(pre)>code]:rounded-[0.3rem] [&_:not(pre)>code]:bg-loom-subtle [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]",
         className,
       )}
     >

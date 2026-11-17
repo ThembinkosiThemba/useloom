@@ -6,7 +6,7 @@ const SITE = "https://loom.mkhonta.com";
 export default defineConfig({
   title: "Loom",
   description:
-    "The full-stack framework for AI agents. Markdown for instructions, TypeScript for tools.",
+    "Chat, tool and approval components for AI agents, installed as source. Works with eve.",
   // The wordmark is baked into the image, so no text beside it. Icons in public/ are picked up by name.
   logo: { image: { light: "/logo.png", dark: "/logo-dark.png", alt: "Loom" }, text: "", href: SITE },
   content: {
@@ -16,12 +16,11 @@ export default defineConfig({
   navigation: {
     sidebar: [
       "/",
-      "/quickstart",
-      "/agents",
+      "/installation",
+      "/eve",
+      "/components",
       "/layouts",
-      "/auth",
-      "/models",
-      "/data",
+      "/theming",
       {
         label: "For agents",
         collapsed: false,

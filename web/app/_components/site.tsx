@@ -6,8 +6,8 @@ const GITHUB = "https://github.com/ThembinkosiThemba/useloom";
 
 const LINKS = [
   { href: "/docs", label: "Docs" },
-  { href: "/docs/quickstart", label: "Quickstart" },
-  { href: "/docs/layouts", label: "UI" },
+  { href: "/components", label: "Components" },
+  { href: "/docs/theming", label: "Theming" },
   { href: GITHUB, label: "GitHub" },
 ];
 
@@ -15,25 +15,27 @@ const COLUMNS = [
   {
     title: "Docs",
     links: [
-      { href: "/docs/quickstart", label: "Quickstart" },
-      { href: "/docs/agents", label: "Agents and tools" },
-      { href: "/docs/auth", label: "Auth and access" },
-      { href: "/docs/data", label: "Threads and data" },
-      { href: "/docs/layouts", label: "UI layouts" },
+      { href: "/docs/installation", label: "Installation" },
+      { href: "/docs/eve", label: "Connect eve" },
+      { href: "/docs/theming", label: "Theming" },
+      { href: "/components", label: "Components" },
+      { href: "/docs/layouts", label: "Layouts" },
     ],
   },
   {
     title: "Project",
     links: [
       { href: GITHUB, label: "GitHub" },
-      { href: "https://www.npmjs.com/package/useloom", label: "npm" },
-      { href: `${GITHUB}/releases`, label: "Releases" },
       { href: `${GITHUB}/issues`, label: "Issues" },
+      { href: "https://eve.dev", label: "eve" },
     ],
   },
   {
     title: "Explore",
-    links: [{ href: "/docs/llms.txt", label: "llms.txt" }],
+    links: [
+      { href: "/r/registry.json", label: "Registry" },
+      { href: "/docs/llms.txt", label: "llms.txt" },
+    ],
   },
 ];
 
@@ -84,8 +86,8 @@ export function SiteFooter() {
         <div className="flex flex-col items-start gap-4">
           <Logo height={24} />
           <p className="max-w-xs text-sm text-muted">
-            The full-stack TypeScript framework for agents inside your product.
-            MIT licensed.
+            Chat, tool and approval components that work with eve, installed
+            as source. MIT licensed.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-3">
