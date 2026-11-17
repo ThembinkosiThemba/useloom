@@ -78,10 +78,11 @@
       "name": "core",
       "type": "registry:lib",
       "title": "Loom core",
-      "description": "The data types every Loom component renders (messages, parts, tool calls, interactions) and small utilities.",
+      "description": "The data every Loom component renders (messages, parts, tool calls, interactions), LoomProvider for labels, answers and tool renderers, and small utilities.",
       "registryDependencies": ["@loom/theme"],
       "files": [
         { "path": "registry/src/lib/loom/types.ts", "type": "registry:lib", "target": "@lib/loom/types.ts" },
+        { "path": "registry/src/lib/loom/context.tsx", "type": "registry:lib", "target": "@lib/loom/context.tsx" },
         { "path": "registry/src/lib/loom/utils.ts", "type": "registry:lib", "target": "@lib/loom/utils.ts" }
       ]
     },
@@ -94,6 +95,138 @@
       "registryDependencies": ["@loom/core"],
       "files": [
         { "path": "registry/src/lib/loom/eve.ts", "type": "registry:lib", "target": "@lib/loom/eve.ts" }
+      ]
+    },
+    {
+      "name": "markdown",
+      "type": "registry:component",
+      "title": "Markdown",
+      "description": "Agent replies rendered as Markdown with Streamdown, safe while they stream.",
+      "dependencies": ["streamdown@^2.7.1"],
+      "registryDependencies": ["@loom/core"],
+      "css": { "@source \"../node_modules/streamdown/dist/*.js\"": {} },
+      "docs": "Streamdown styles its output with Tailwind classes. The @source line added to your CSS assumes it sits one folder below node_modules (app/globals.css); adjust the ../ segments if yours doesn't.",
+      "files": [
+        { "path": "registry/src/components/loom/markdown.tsx", "type": "registry:component", "target": "@components/loom/markdown.tsx" }
+      ]
+    },
+    {
+      "name": "interaction",
+      "type": "registry:component",
+      "title": "Interaction card",
+      "description": "Approvals, questions, free-text answers and sign-ins the agent asks for, answered through LoomProvider's respond.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
+      "registryDependencies": ["@loom/core"],
+      "files": [
+        { "path": "registry/src/components/loom/interaction.tsx", "type": "registry:component", "target": "@components/loom/interaction.tsx" }
+      ]
+    },
+    {
+      "name": "tool",
+      "type": "registry:component",
+      "title": "Tool card",
+      "description": "A call the agent made: state, streaming input, result or error, and its approval. Apps can render any tool their own way.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
+      "registryDependencies": ["@loom/interaction"],
+      "files": [
+        { "path": "registry/src/components/loom/tool.tsx", "type": "registry:component", "target": "@components/loom/tool.tsx" }
+      ]
+    },
+    {
+      "name": "message",
+      "type": "registry:component",
+      "title": "Message",
+      "description": "One message and its parts: text, reasoning, files, tool calls and interactions.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
+      "registryDependencies": ["@loom/markdown", "@loom/tool", "@loom/interaction"],
+      "files": [
+        { "path": "registry/src/components/loom/message.tsx", "type": "registry:component", "target": "@components/loom/message.tsx" }
+      ]
+    },
+    {
+      "name": "message-list",
+      "type": "registry:component",
+      "title": "Message list",
+      "description": "The conversation, following new content while the reader is at the bottom, with a jump back to the latest.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["@loom/message"],
+      "files": [
+        { "path": "registry/src/components/loom/message-list.tsx", "type": "registry:component", "target": "@components/loom/message-list.tsx" }
+      ]
+    },
+    {
+      "name": "composer",
+      "type": "registry:component",
+      "title": "Composer",
+      "description": "The message box: attachments, queued sends while the agent works, stop, and recall of the last message.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["@loom/core"],
+      "files": [
+        { "path": "registry/src/components/loom/composer.tsx", "type": "registry:component", "target": "@components/loom/composer.tsx" }
+      ]
+    },
+    {
+      "name": "status",
+      "type": "registry:component",
+      "title": "Status",
+      "description": "What the agent is doing now, the latest error, and the empty state with starter prompts.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["@loom/core"],
+      "files": [
+        { "path": "registry/src/components/loom/status.tsx", "type": "registry:component", "target": "@components/loom/status.tsx" }
+      ]
+    },
+    {
+      "name": "thread",
+      "type": "registry:component",
+      "title": "Thread",
+      "description": "A whole conversation with an agent: header, messages, live activity and the composer, from one LoomChat.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["@loom/message-list", "@loom/composer", "@loom/status"],
+      "files": [
+        { "path": "registry/src/components/loom/thread.tsx", "type": "registry:component", "target": "@components/loom/thread.tsx" }
+      ]
+    },
+    {
+      "name": "widget",
+      "type": "registry:component",
+      "title": "Widget",
+      "description": "The agent in a floating window opened from a corner launcher or your own trigger; a sheet on small touch screens.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
+      "registryDependencies": ["@loom/thread"],
+      "files": [
+        { "path": "registry/src/components/loom/widget.tsx", "type": "registry:component", "target": "@components/loom/widget.tsx" }
+      ]
+    },
+    {
+      "name": "panel",
+      "type": "registry:component",
+      "title": "Panel",
+      "description": "The agent docked to the side of the page, which stays usable beside it.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
+      "registryDependencies": ["@loom/thread"],
+      "files": [
+        { "path": "registry/src/components/loom/panel.tsx", "type": "registry:component", "target": "@components/loom/panel.tsx" }
+      ]
+    },
+    {
+      "name": "inline",
+      "type": "registry:component",
+      "title": "Inline",
+      "description": "The agent in a card inside the page.",
+      "registryDependencies": ["@loom/thread"],
+      "files": [
+        { "path": "registry/src/components/loom/inline.tsx", "type": "registry:component", "target": "@components/loom/inline.tsx" }
+      ]
+    },
+    {
+      "name": "page",
+      "type": "registry:component",
+      "title": "Page",
+      "description": "The agent as a whole page, with an optional sidebar.",
+      "registryDependencies": ["@loom/thread"],
+      "files": [
+        { "path": "registry/src/components/loom/page.tsx", "type": "registry:component", "target": "@components/loom/page.tsx" }
       ]
     }
   ]
