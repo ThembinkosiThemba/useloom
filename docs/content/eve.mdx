@@ -1,0 +1,84 @@
+---
+title: Connect eve
+description: useLoomEve connects Loom's components to an eve agent and returns the LoomChat they render.
+---
+
+`useLoomEve` wraps eve's `useEveAgent` and returns a `LoomChat`: the conversation, what the agent is doing, and the commands to change it. Pass the chat to a [thread](/components#thread) or any [layout](/layouts).
+
+```tsx
+"use client";
+
+import { LoomWidget } from "@/components/loom/widget";
+import { useLoomEve } from "@/lib/loom/eve";
+
+export function Assistant() {
+  const chat = useLoomEve({ agent: "support" });
+  return <LoomWidget chat={chat} />;
+}
+```
+
+It comes with the `eve` item:
+
+```bash
+npx shadcn@latest add https://loom.mkhonta.com/r/eve.json
+```
+
+## Options
+
+`useLoomEve` takes exactly the options of `useEveAgent` from `eve/react`, such as `agent` for a named agent, `baseUrl` for an eve server elsewhere, `auth` and `headers`, `resume` with `initialSession`, and the `onEvent`, `onFinish` and `onError` callbacks. See eve's documentation for each one.
+
+## What it returns
+
+<TypeTable
+  type={{
+    messages: {
+      type: "readonly LoomMessage[]",
+      description: "The conversation. Each message has a role and its parts: text, reasoning, files, tool calls and interactions. eve's messages pass through as they are.",
+    },
+    status: {
+      type: '"idle" | "busy" | "resuming"',
+      description: "Busy while a send, an answer or the agent's work is pending. Resuming while an attached session catches up; the composer disables sending.",
+    },
+    activity: {
+      type: "LoomActivity",
+      description: "What the agent is doing right now: thinking, calling tools by name, waiting on a person, compacting, or idle.",
+    },
+    error: { type: "Error | undefined", description: "The latest failure." },
+    canCancel: { type: "boolean", description: "A turn is running or waiting on a person, so it can be cancelled." },
+    send: {
+      type: "(message, options?) => Promise",
+      description: 'Sends text, or text and files. While a turn runs, `{ turnPolicy: "queue" }` waits for it and `"steer"` redirects it.',
+    },
+    respond: { type: "(answers) => Promise", description: "Answers open interactions: `{ interactionId, optionId?, text? }`." },
+    cancel: { type: "() => Promise", description: "Cancels the active turn." },
+    newSession: { type: "() => void", description: "Starts a fresh conversation." },
+    agent: {
+      type: "UseEveAgentReturn",
+      description: "eve's full binding, for anything the kit doesn't cover: `events`, `view`, `resume`, `compact`, `end`.",
+    },
+  }}
+/>
+
+## Without eve
+
+Components only ever see a `LoomChat`, so anything that produces one can drive them: a test, a preview, a scripted demo, or another backend. The types live in `@/lib/loom/types`.
+
+```tsx
+import type { LoomChat } from "@/lib/loom/types";
+
+const preview: LoomChat = {
+  messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "Hi" }] }],
+  status: "idle",
+  activity: { kind: "idle" },
+  error: undefined,
+  canCancel: false,
+  send: async () => undefined,
+  respond: async () => undefined,
+  cancel: async () => undefined,
+  newSession: () => {},
+};
+```
+
+:::tip
+The demo on Loom's home page is a `LoomChat` driven by timers, rendering the same components you install.
+:::

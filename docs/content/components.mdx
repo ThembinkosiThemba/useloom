@@ -1,0 +1,127 @@
+---
+title: Components
+description: Every component in the kit, what it renders, and its props.
+---
+
+Each component is a file in `components/loom/` after you install it. Most apps only render a [thread](#thread) or a [layout](/layouts); the pieces below are there when you want to compose your own.
+
+## Thread
+
+The whole conversation: a header, the messages, what the agent is doing, errors, and the composer. It shares labels, answers and tool renderers with everything inside it.
+
+```tsx
+<LoomThread
+  chat={chat}
+  title="Support"
+  empty={{
+    title: "How can I help?",
+    suggestions: ["Where is my order?", "Change my address"],
+  }}
+  tools={{ get_order: (call) => <OrderCard {...call.output} /> }}
+/>
+```
+
+<TypeTable
+  type={{
+    chat: { type: "LoomChat", required: true, description: "The conversation, from `useLoomEve` or any `LoomChat`." },
+    title: { type: "ReactNode | false", default: '"Assistant"', description: "Header title. `false` hides the header." },
+    actions: { type: "ReactNode", description: "Extra header controls, before New conversation." },
+    onClose: { type: "() => void", description: "Shows a close button. The panel and widget set it." },
+    empty: { type: "{ title?, description?, suggestions?, icon? }", description: "The greeting and starter prompts on an empty conversation. Choosing a prompt sends it." },
+    tools: { type: "Record<string, (call) => ReactNode | undefined>", description: "Your own UI for tools, by name. See [tool cards](#tool-cards)." },
+    labels: { type: "Partial<LoomLabels>", description: "Replace any text the kit shows. See [labels](#labels)." },
+    composer: { type: "{ accept?, maxFileSize?, placeholder?, autoFocus? }", description: "Passed to the [composer](#composer)." },
+    inputRef: { type: "Ref<HTMLTextAreaElement>", description: "The composer's text box, to focus it." },
+    className: { type: "string" },
+  }}
+/>
+
+## Messages
+
+`LoomMessageList` scrolls the conversation. It follows new content while the reader is at the bottom, even as a reply streams; once they scroll up it stays put and offers a button back to the latest. Sending a message always returns to the bottom.
+
+`LoomMessageView` renders one message. The person's text is a bubble; the agent's reply is full width, with its parts in the order they came:
+
+| Part | Renders as |
+| --- | --- |
+| `text` | Markdown through Streamdown, safe while it streams |
+| `reasoning` | A collapsed "Thought" you can open; "Thinking" while it streams |
+| `file` | An image, or a link to the file |
+| `tool` | A [tool card](#tool-cards) |
+| `interaction` | An [interaction card](#interactions) |
+
+Complete replies get a copy button on hover.
+
+```tsx
+<LoomMessageList messages={chat.messages} empty={<p>Say hello</p>} />
+```
+
+## Tool cards
+
+`LoomToolCard` shows a call the agent made: its label, its state, its input as the model writes it, and its result or error with eve's hint. An approval for the call opens inside the card.
+
+To show a tool your own way, give the thread a renderer for it. Return `undefined` to fall back to the card, for example while the call is still running:
+
+```tsx
+<LoomThread
+  chat={chat}
+  tools={{
+    get_weather: (call) =>
+      call.state === "completed" ? <Forecast {...(call.output as Forecast)} /> : undefined,
+  }}
+/>
+```
+
+Call states: `streaming`, `requested`, `approval`, `running`, `blocked`, `completed`, `failed`, `rejected` and `cancelled`. Calls a tool marks as hidden don't render.
+
+## Interactions
+
+`LoomInteractionCard` renders what the agent asks a person, and answers through the thread's `respond`:
+
+- **Approval**: the request's options as buttons, such as Approve and Deny.
+- **Question**: buttons for a few options, or a list with Submit when the request asks for a select or has more than three. Free-text answers when the request allows them.
+- **Sign-in**: the device code to enter and a link to the provider.
+
+Once settled, the card shows the outcome and the answer given. A kind the kit doesn't know yet still renders from the prompt, options, free text and link that every request has.
+
+## Composer
+
+`LoomComposer` is the message box.
+
+- Enter sends; Shift+Enter starts a new line; ↑ in an empty box brings back the last message.
+- Attach files with the button, by dropping them on the box, or by pasting. They are sent as file parts.
+- While the agent works, a new message waits for the current turn. Stop cancels the turn.
+
+<TypeTable
+  type={{
+    chat: { type: "LoomChat", required: true, description: "Uses `status`, `canCancel`, `send` and `cancel`." },
+    accept: { type: "string | false", default: '""', description: "File types the attach button offers, as for `<input accept>`. `false` turns attachments off." },
+    maxFileSize: { type: "number", default: "10485760", description: "Largest file it takes, in bytes." },
+    placeholder: { type: "string" },
+    autoFocus: { type: "boolean" },
+  }}
+/>
+
+## Status
+
+- `LoomActivityLine` says what the agent is doing: thinking, using a tool, or waiting on you. It renders nothing while idle.
+- `LoomErrorNotice` shows the latest error, with an optional `onRetry` action.
+- `LoomEmptyState` is the greeting and starter prompts.
+
+## Labels
+
+Every text the kit shows can be replaced, to translate it or change its tone. Pass `labels` to a thread or layout, or wrap your own composition in `LoomProvider`:
+
+```tsx
+<LoomThread
+  chat={chat}
+  labels={{
+    placeholder: "Pregunta lo que quieras…",
+    send: "Enviar",
+    approve: "Aprobar",
+    deny: "Rechazar",
+  }}
+/>
+```
+
+See `defaultLabels` in `lib/loom/context.tsx` for the full list.
