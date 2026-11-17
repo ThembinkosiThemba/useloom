@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "inline",
+  "title": "Inline",
+  "description": "The agent in a card inside the page.",
+  "registryDependencies": [
+    "@loom/thread"
+  ],
+  "files": [
+    {
+      "path": "registry/src/components/loom/inline.tsx",
+      "content": "\"use client\";\n\nimport { LoomThread, type LoomThreadProps } from \"@/components/loom/thread\";\nimport { cx } from \"@/lib/loom/utils\";\n\nexport type LoomInlineProps = LoomThreadProps;\n\n/** The agent inside the page, in a card of its own: on a help page, a dashboard tile, a modal. */\nexport function LoomInline({ className, ...props }: LoomInlineProps) {\n  return (\n    <div data-slot=\"loom-inline\" className={cx(\"flex h-[600px] min-h-0 flex-col overflow-hidden rounded-loom border border-loom-border bg-loom-bg\", className)}>\n      <LoomThread {...props} />\n    </div>\n  );\n}\n",
+      "type": "registry:component",
+      "target": "@components/loom/inline.tsx"
+    }
+  ],
+  "type": "registry:component"
+}

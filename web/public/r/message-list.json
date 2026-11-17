@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "message-list",
+  "title": "Message list",
+  "description": "The conversation, following new content while the reader is at the bottom, with a jump back to the latest.",
+  "dependencies": [
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "@loom/message"
+  ],
+  "files": [
+    {
+      "path": "registry/src/components/loom/message-list.tsx",
+      "content": "\"use client\";\n\nimport { ArrowDown } from \"lucide-react\";\nimport { useEffect, useRef, useState, type ReactNode } from \"react\";\n\nimport { LoomMessageView } from \"@/components/loom/message\";\nimport { useLoom } from \"@/lib/loom/context\";\nimport type { LoomMessage } from \"@/lib/loom/types\";\nimport { cx } from \"@/lib/loom/utils\";\n\n/** How close to the bottom, in pixels, still counts as reading the latest. */\nconst STICK_THRESHOLD = 64;\n\nexport interface LoomMessageListProps {\n  readonly messages: readonly LoomMessage[];\n  /** Shown when there are no messages yet. */\n  readonly empty?: ReactNode;\n  /** Shown after the last message, e.g. an activity line or an error. */\n  readonly footer?: ReactNode;\n  readonly className?: string;\n}\n\n/**\n * The conversation, scrolling on its own. It follows new content while the reader is at the\n * bottom, stays put once they scroll up, and offers a way back down.\n */\nexport function LoomMessageList({ messages, empty, footer, className }: LoomMessageListProps) {\n  const { labels } = useLoom();\n  const scroller = useRef<HTMLDivElement>(null);\n  const content = useRef<HTMLDivElement>(null);\n  const stuck = useRef(true);\n  const [away, setAway] = useState(false);\n\n  // Content grows while replies stream, without any new message: watch its size, not the data.\n  useEffect(() => {\n    const el = scroller.current;\n    const inner = content.current;\n    if (!el || !inner) return;\n    const follow = () => {\n      if (stuck.current) el.scrollTop = el.scrollHeight;\n    };\n    follow();\n    const observer = new ResizeObserver(follow);\n    observer.observe(inner);\n    return () => observer.disconnect();\n  }, []);\n\n  // Sending a message always brings the reader back to the bottom.\n  const last = messages.at(-1);\n  useEffect(() => {\n    if (last?.role !== \"user\") return;\n    stuck.current = true;\n    setAway(false);\n    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });\n  }, [last?.id, last?.role]);\n\n  return (\n    <div className={cx(\"relative min-h-0 flex-1\", className)}>\n      <div\n        ref={scroller}\n        role=\"log\"\n        aria-live=\"polite\"\n        aria-relevant=\"additions\"\n        className=\"h-full overflow-y-auto overscroll-contain\"\n        onScroll={(event) => {\n          const el = event.currentTarget;\n          const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;\n          stuck.current = atBottom;\n          setAway(!atBottom);\n        }}\n      >\n        <div ref={content} className=\"mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6\">\n          {messages.length === 0 ? empty : messages.map((message) => <LoomMessageView key={message.id} message={message} />)}\n          {footer}\n        </div>\n      </div>\n      <button\n        type=\"button\"\n        aria-label={labels.jumpToLatest}\n        title={labels.jumpToLatest}\n        tabIndex={away ? 0 : -1}\n        aria-hidden={!away}\n        onClick={() => {\n          stuck.current = true;\n          scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: \"smooth\" });\n        }}\n        className={cx(\n          \"absolute bottom-3 left-1/2 inline-grid size-8 -translate-x-1/2 place-items-center rounded-full border border-loom-border bg-loom-surface text-loom-fg shadow-loom\",\n          \"transition-[opacity,translate] duration-200 ease-loom focus-visible:outline-2 focus-visible:outline-loom-ring\",\n          away ? \"translate-y-0 opacity-100\" : \"pointer-events-none translate-y-2 opacity-0\",\n        )}\n      >\n        <ArrowDown aria-hidden className=\"size-4\" />\n      </button>\n    </div>\n  );\n}\n",
+      "type": "registry:component",
+      "target": "@components/loom/message-list.tsx"
+    }
+  ],
+  "type": "registry:component"
+}

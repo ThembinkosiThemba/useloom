@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "page",
+  "title": "Page",
+  "description": "The agent as a whole page, with an optional sidebar.",
+  "registryDependencies": [
+    "@loom/thread"
+  ],
+  "files": [
+    {
+      "path": "registry/src/components/loom/page.tsx",
+      "content": "\"use client\";\n\nimport type { ReactNode } from \"react\";\n\nimport { LoomThread, type LoomThreadProps } from \"@/components/loom/thread\";\nimport { cx } from \"@/lib/loom/utils\";\n\nexport interface LoomPageProps extends LoomThreadProps {\n  /** A column beside the conversation, e.g. your list of past conversations. Hidden on small screens. */\n  readonly sidebar?: ReactNode;\n}\n\n/** The agent as a whole page: the conversation centered, with an optional sidebar. */\nexport function LoomPage({ sidebar, className, ...props }: LoomPageProps) {\n  return (\n    <div data-slot=\"loom-page\" className={cx(\"flex h-dvh min-h-0 bg-loom-bg text-loom-fg\", className)}>\n      {sidebar ? <aside className=\"hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-loom-border bg-loom-subtle md:flex\">{sidebar}</aside> : null}\n      <main className=\"min-w-0 flex-1\">\n        <LoomThread {...props} />\n      </main>\n    </div>\n  );\n}\n",
+      "type": "registry:component",
+      "target": "@components/loom/page.tsx"
+    }
+  ],
+  "type": "registry:component"
+}
