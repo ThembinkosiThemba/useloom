@@ -1,0 +1,4 @@
+# Registry sources are embedded verbatim into web/public/r/*.json, so they keep LF everywhere:
+# a CRLF checkout would change the built JSON and fail CI's stale-registry check.
+registry/** text eol=lf
+web/public/r/** text eol=lf

@@ -11,7 +11,7 @@ SHELL := bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
 
-.PHONY: help install dev dev-web dev-docs build push
+.PHONY: help install dev dev-web dev-docs build registry push
 
 help: ## List commands
 	@echo "Loom"
@@ -32,6 +32,9 @@ dev-docs: ## Run the docs only
 
 build: ## Build the docs and the landing site
 	pnpm build
+
+registry: ## Build the registry JSON into web/public/r (commit the result)
+	pnpm registry:build
 
 push: ## Push main to origin and the deploy remote
 	pnpm push

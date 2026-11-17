@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "eve",
+  "title": "eve adapter",
+  "description": "useLoomEve: connects Loom components to an eve agent through useEveAgent.",
+  "dependencies": [
+    "eve@^1.0.1"
+  ],
+  "registryDependencies": [
+    "@loom/core"
+  ],
+  "files": [
+    {
+      "path": "registry/src/lib/loom/eve.ts",
+      "content": "\"use client\";\n\nimport { useMemo } from \"react\";\nimport { activeTurn, activity } from \"eve/events\";\nimport { useEveAgent, type UseEveAgentOptions } from \"eve/react\";\n\nimport type { LoomActivity, LoomChat } from \"@/lib/loom/types\";\n\n/**\n * Connects Loom components to an eve agent. Takes the same options as `useEveAgent` and returns a\n * `LoomChat`; pass it to any Loom chat component. This is the only file in the kit that imports\n * eve.\n *\n * @example\n * const chat = useLoomEve({ agent: \"support\" });\n * return <LoomThread chat={chat} />;\n */\nexport function useLoomEve(options?: UseEveAgentOptions): LoomChat & { readonly agent: ReturnType<typeof useEveAgent> } {\n  const agent = useEveAgent(options);\n  const { view } = agent;\n\n  const current = useMemo<LoomActivity>(() => {\n    const now = activity(view);\n    return now.kind === \"waiting-on-tasks\" ? { kind: \"waiting-on-tasks\" } : now;\n  }, [view]);\n\n  return {\n    messages: agent.messages,\n    status: agent.status,\n    activity: current,\n    error: agent.error,\n    canCancel: activeTurn(view) !== undefined,\n    send: agent.send,\n    respond: agent.respond,\n    cancel: agent.cancel,\n    newSession: agent.newSession,\n    // The full eve binding, for anything the kit doesn't cover (events, resume, compact, end).\n    agent,\n  };\n}\n",
+      "type": "registry:lib",
+      "target": "@lib/loom/eve.ts"
+    }
+  ],
+  "type": "registry:lib"
+}
