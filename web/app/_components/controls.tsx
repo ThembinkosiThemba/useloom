@@ -40,24 +40,20 @@ export function CopyCommand({
 
   return (
     <div
-      className={`inline-flex h-12 max-w-full items-center gap-3 rounded-full border border-border bg-code pr-2 pl-5 font-mono text-sm ${className}`}
+      className={`flex h-14 w-full max-w-[560px] items-center gap-3 rounded-md border border-foreground/90 bg-code pr-1.5 pl-4 font-mono text-[14px] ${className}`}
     >
       <span aria-hidden className="text-muted select-none">
         $
       </span>
-      <code className="truncate">{command}</code>
+      <code className="min-w-0 flex-1 truncate">{command}</code>
       <button
         type="button"
         onClick={copy}
         aria-label={copied ? "Copied" : `Copy "${command}"`}
-        title={copied ? "Copied" : "Copy"}
-        className="ml-auto grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-foreground"
+        className="flex h-11 shrink-0 items-center gap-2 rounded-[5px] bg-signal px-3.5 font-sans text-sm font-semibold text-signal-foreground transition-[filter,scale] duration-150 hover:brightness-95 active:scale-[0.97]"
       >
-        {copied ? (
-          <Check size={16} className="text-foreground" />
-        ) : (
-          <Copy size={16} />
-        )}
+        {copied ? <Check size={16} /> : <Copy size={16} />}
+        <span className="max-sm:sr-only">{copied ? "Copied" : "Copy"}</span>
       </button>
       <span aria-live="polite" className="sr-only">
         {copied ? "Copied to clipboard" : ""}
@@ -75,7 +71,7 @@ export function CopyPrompt({ className = "" }: { className?: string }) {
       type="button"
       onClick={copy}
       title="Copy a setup prompt for your coding agent"
-      className={`inline-flex h-12 items-center gap-2 rounded-full border border-border bg-background px-5 text-sm font-medium transition-colors hover:bg-subtle ${className}`}
+      className={`inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-foreground ${className}`}
     >
       {copied ? <Check size={16} /> : <Bot size={16} />}
       {copied ? "Prompt copied" : "Copy for agents"}

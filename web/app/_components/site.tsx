@@ -6,8 +6,8 @@ const GITHUB = "https://github.com/ThembinkosiThemba/useloom";
 
 const LINKS = [
   { href: "/docs", label: "Docs" },
-  { href: "/docs/installation", label: "Installation" },
-  { href: "/docs/components", label: "Components" },
+  { href: "/components", label: "Components" },
+  { href: "/docs/theming", label: "Theming" },
   { href: GITHUB, label: "GitHub" },
 ];
 
@@ -18,7 +18,7 @@ const COLUMNS = [
       { href: "/docs/installation", label: "Installation" },
       { href: "/docs/eve", label: "Connect eve" },
       { href: "/docs/theming", label: "Theming" },
-      { href: "/docs/components", label: "Components" },
+      { href: "/components", label: "Components" },
       { href: "/docs/layouts", label: "Layouts" },
     ],
   },

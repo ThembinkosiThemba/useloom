@@ -11,14 +11,17 @@
  */
 :root {
   color-scheme: light dark;
-  --background: light-dark(oklch(100% 0 0), oklch(8.5% 0 0));
-  --foreground: light-dark(oklch(14.5% 0 0), oklch(96% 0 0));
-  --muted: light-dark(oklch(50% 0 0), oklch(66% 0 0));
-  --subtle: light-dark(oklch(97% 0 0), oklch(13% 0 0));
-  --border: light-dark(oklch(88% 0.006 260 / 0.72), oklch(24% 0 0 / 0.8));
-  --code: light-dark(oklch(99% 0 0), oklch(12% 0 0));
-  --accent: light-dark(oklch(14.5% 0 0), oklch(96% 0 0));
-  --accent-foreground: light-dark(oklch(100% 0 0), oklch(8.5% 0 0));
+  --background: light-dark(oklch(0.985 0.004 95), oklch(0.145 0.004 95));
+  --foreground: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --muted: light-dark(oklch(0.5 0.008 95), oklch(0.68 0.008 95));
+  --subtle: light-dark(oklch(0.955 0.005 95), oklch(0.19 0.004 95));
+  --border: light-dark(oklch(0.89 0.006 95), oklch(0.27 0.005 95));
+  --code: light-dark(oklch(0.965 0.005 95), oklch(0.18 0.004 95));
+  --accent: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --accent-foreground: light-dark(oklch(0.985 0.004 95), oklch(0.145 0.004 95));
+  /* The one loud color: the band behind the demo and the primary copy action. */
+  --signal: oklch(0.91 0.2 122);
+  --signal-foreground: oklch(0.19 0.006 95);
   --syntax-keyword: light-dark(oklch(50% 0.17 300), oklch(76% 0.13 300));
   --syntax-string: light-dark(oklch(50% 0.13 150), oklch(78% 0.13 150));
   --syntax-comment: light-dark(oklch(62% 0 0), oklch(56% 0 0));
@@ -30,26 +33,50 @@
 
   /* Loom's theme, as the registry's `theme` item installs it (registry/registry.json), in
      light-dark() so it follows this site's theme switcher. Keep the two in step. */
-  --loom-bg: light-dark(oklch(0.992 0.003 85), oklch(0.17 0.008 275));
-  --loom-fg: light-dark(oklch(0.2 0.012 270), oklch(0.95 0.005 85));
-  --loom-muted: light-dark(oklch(0.52 0.012 270), oklch(0.7 0.01 275));
-  --loom-subtle: light-dark(oklch(0.968 0.005 85), oklch(0.21 0.01 275));
-  --loom-surface: light-dark(oklch(1 0 0), oklch(0.23 0.012 275));
-  --loom-border: light-dark(oklch(0.9 0.008 85), oklch(0.3 0.012 275));
-  --loom-ring: light-dark(oklch(0.5 0.19 278), oklch(0.72 0.15 278));
-  --loom-accent: light-dark(oklch(0.5 0.19 278), oklch(0.72 0.15 278));
-  --loom-accent-fg: light-dark(oklch(0.99 0 0), oklch(0.17 0.01 275));
-  --loom-accent-soft: light-dark(oklch(0.95 0.035 278), oklch(0.28 0.06 278));
-  --loom-user: light-dark(oklch(0.94 0.02 278), oklch(0.27 0.03 278));
-  --loom-user-fg: light-dark(oklch(0.2 0.012 270), oklch(0.95 0.005 85));
-  --loom-success: light-dark(oklch(0.55 0.13 155), oklch(0.74 0.14 155));
-  --loom-warning: light-dark(oklch(0.68 0.14 70), oklch(0.8 0.13 75));
-  --loom-danger: light-dark(oklch(0.55 0.19 25), oklch(0.7 0.17 25));
-  --loom-danger-soft: light-dark(oklch(0.96 0.03 25), oklch(0.28 0.06 25));
-  --loom-shadow: 0 1px 2px oklch(0.2 0.012 270 / 0.06), 0 12px 32px -8px oklch(0.2 0.012 270 / 0.16);
-  --loom-radius: 0.875rem;
+  --loom-bg: light-dark(oklch(0.985 0.004 95), oklch(0.165 0.004 95));
+  --loom-fg: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-muted: light-dark(oklch(0.53 0.008 95), oklch(0.69 0.008 95));
+  --loom-subtle: light-dark(oklch(0.955 0.005 95), oklch(0.21 0.004 95));
+  --loom-surface: light-dark(oklch(0.995 0.002 95), oklch(0.19 0.004 95));
+  --loom-border: light-dark(oklch(0.9 0.006 95), oklch(0.29 0.005 95));
+  --loom-ring: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-accent: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-accent-fg: light-dark(oklch(0.985 0.004 95), oklch(0.165 0.004 95));
+  --loom-accent-soft: light-dark(oklch(0.94 0.005 95), oklch(0.24 0.004 95));
+  --loom-user: light-dark(oklch(0.935 0.005 95), oklch(0.25 0.004 95));
+  --loom-user-fg: light-dark(oklch(0.19 0.006 95), oklch(0.96 0.004 95));
+  --loom-success: light-dark(oklch(0.58 0.14 150), oklch(0.75 0.15 150));
+  --loom-warning: light-dark(oklch(0.7 0.15 70), oklch(0.8 0.14 75));
+  --loom-danger: light-dark(oklch(0.57 0.2 28), oklch(0.7 0.18 28));
+  --loom-danger-soft: light-dark(oklch(0.96 0.02 28), oklch(0.25 0.04 28));
+  --loom-signal: oklch(0.91 0.2 122);
+  --loom-signal-fg: oklch(0.19 0.006 95);
+  --loom-shadow: 0 1px 1px oklch(0.19 0.006 95 / 0.04), 0 24px 48px -24px oklch(0.19 0.006 95 / 0.22);
+  --loom-radius: 0.75rem;
   --loom-radius-sm: 0.5rem;
-  --loom-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --loom-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Forces the kit's dark tokens inside one element, whatever the page theme: the demo panel. */
+.loom-dark {
+  color-scheme: dark;
+  --loom-bg: oklch(0.165 0.004 95);
+  --loom-fg: oklch(0.96 0.004 95);
+  --loom-muted: oklch(0.69 0.008 95);
+  --loom-subtle: oklch(0.21 0.004 95);
+  --loom-surface: oklch(0.19 0.004 95);
+  --loom-border: oklch(0.29 0.005 95);
+  --loom-ring: oklch(0.96 0.004 95);
+  --loom-accent: oklch(0.96 0.004 95);
+  --loom-accent-fg: oklch(0.165 0.004 95);
+  --loom-accent-soft: oklch(0.24 0.004 95);
+  --loom-user: oklch(0.25 0.004 95);
+  --loom-user-fg: oklch(0.96 0.004 95);
+  --loom-success: oklch(0.75 0.15 150);
+  --loom-warning: oklch(0.8 0.14 75);
+  --loom-danger: oklch(0.7 0.18 28);
+  --loom-danger-soft: oklch(0.25 0.04 28);
+  --loom-shadow: 0 1px 1px oklch(0 0 0 / 0.3), 0 24px 48px -24px oklch(0 0 0 / 0.6);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -90,6 +117,10 @@
   --color-loom-warning: var(--loom-warning);
   --color-loom-danger: var(--loom-danger);
   --color-loom-danger-soft: var(--loom-danger-soft);
+  --color-loom-signal: var(--loom-signal);
+  --color-loom-signal-fg: var(--loom-signal-fg);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
   --radius-loom: var(--loom-radius);
   --radius-loom-sm: var(--loom-radius-sm);
   --shadow-loom: var(--loom-shadow);
