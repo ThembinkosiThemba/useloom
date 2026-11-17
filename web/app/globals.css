@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* The site renders the kit itself (registry/src) for its live examples. */
+@source "../../registry/src";
+@source "../../registry/node_modules/streamdown/dist/*.js";
+
 /*
  * Tokens mirror Blume's defaults so the landing page and /docs read as one site.
  * Each is light-dark(): the theme switcher sets data-theme on <html> (shared with the docs);
@@ -23,6 +27,29 @@
   --success: light-dark(oklch(52% 0.14 150), oklch(76% 0.15 150));
   --scrollbar: light-dark(oklch(14.5% 0 0 / 0.18), oklch(96% 0 0 / 0.16));
   --scrollbar-hover: light-dark(oklch(14.5% 0 0 / 0.36), oklch(96% 0 0 / 0.32));
+
+  /* Loom's theme, as the registry's `theme` item installs it (registry/registry.json), in
+     light-dark() so it follows this site's theme switcher. Keep the two in step. */
+  --loom-bg: light-dark(oklch(0.992 0.003 85), oklch(0.17 0.008 275));
+  --loom-fg: light-dark(oklch(0.2 0.012 270), oklch(0.95 0.005 85));
+  --loom-muted: light-dark(oklch(0.52 0.012 270), oklch(0.7 0.01 275));
+  --loom-subtle: light-dark(oklch(0.968 0.005 85), oklch(0.21 0.01 275));
+  --loom-surface: light-dark(oklch(1 0 0), oklch(0.23 0.012 275));
+  --loom-border: light-dark(oklch(0.9 0.008 85), oklch(0.3 0.012 275));
+  --loom-ring: light-dark(oklch(0.5 0.19 278), oklch(0.72 0.15 278));
+  --loom-accent: light-dark(oklch(0.5 0.19 278), oklch(0.72 0.15 278));
+  --loom-accent-fg: light-dark(oklch(0.99 0 0), oklch(0.17 0.01 275));
+  --loom-accent-soft: light-dark(oklch(0.95 0.035 278), oklch(0.28 0.06 278));
+  --loom-user: light-dark(oklch(0.94 0.02 278), oklch(0.27 0.03 278));
+  --loom-user-fg: light-dark(oklch(0.2 0.012 270), oklch(0.95 0.005 85));
+  --loom-success: light-dark(oklch(0.55 0.13 155), oklch(0.74 0.14 155));
+  --loom-warning: light-dark(oklch(0.68 0.14 70), oklch(0.8 0.13 75));
+  --loom-danger: light-dark(oklch(0.55 0.19 25), oklch(0.7 0.17 25));
+  --loom-danger-soft: light-dark(oklch(0.96 0.03 25), oklch(0.28 0.06 25));
+  --loom-shadow: 0 1px 2px oklch(0.2 0.012 270 / 0.06), 0 12px 32px -8px oklch(0.2 0.012 270 / 0.16);
+  --loom-radius: 0.875rem;
+  --loom-radius-sm: 0.5rem;
+  --loom-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -46,6 +73,27 @@
   --color-success: var(--success);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
+
+  --color-loom-bg: var(--loom-bg);
+  --color-loom-fg: var(--loom-fg);
+  --color-loom-muted: var(--loom-muted);
+  --color-loom-subtle: var(--loom-subtle);
+  --color-loom-surface: var(--loom-surface);
+  --color-loom-border: var(--loom-border);
+  --color-loom-ring: var(--loom-ring);
+  --color-loom-accent: var(--loom-accent);
+  --color-loom-accent-fg: var(--loom-accent-fg);
+  --color-loom-accent-soft: var(--loom-accent-soft);
+  --color-loom-user: var(--loom-user);
+  --color-loom-user-fg: var(--loom-user-fg);
+  --color-loom-success: var(--loom-success);
+  --color-loom-warning: var(--loom-warning);
+  --color-loom-danger: var(--loom-danger);
+  --color-loom-danger-soft: var(--loom-danger-soft);
+  --radius-loom: var(--loom-radius);
+  --radius-loom-sm: var(--loom-radius-sm);
+  --shadow-loom: var(--loom-shadow);
+  --ease-loom: var(--loom-ease);
 }
 
 body {

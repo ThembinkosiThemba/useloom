@@ -9,7 +9,7 @@
     "lucide-react"
   ],
   "registryDependencies": [
-    "@loom/core"
+    "https://loom.mkhonta.com/r/core.json"
   ],
   "files": [
     {

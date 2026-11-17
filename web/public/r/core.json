@@ -4,7 +4,7 @@
   "title": "Loom core",
   "description": "The data every Loom component renders (messages, parts, tool calls, interactions), LoomProvider for labels, answers and tool renderers, and small utilities.",
   "registryDependencies": [
-    "@loom/theme"
+    "https://loom.mkhonta.com/r/theme.json"
   ],
   "files": [
     {

@@ -4,7 +4,7 @@
   "title": "Page",
   "description": "The agent as a whole page, with an optional sidebar.",
   "registryDependencies": [
-    "@loom/thread"
+    "https://loom.mkhonta.com/r/thread.json"
   ],
   "files": [
     {

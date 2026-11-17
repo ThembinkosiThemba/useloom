@@ -7,7 +7,7 @@
     "streamdown@^2.7.1"
   ],
   "registryDependencies": [
-    "@loom/core"
+    "https://loom.mkhonta.com/r/core.json"
   ],
   "files": [
     {

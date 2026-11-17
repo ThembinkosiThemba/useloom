@@ -23,6 +23,12 @@
       }
     ],
     "paths": {
+      "@/components/loom/*": [
+        "../registry/src/components/loom/*"
+      ],
+      "@/lib/loom/*": [
+        "../registry/src/lib/loom/*"
+      ],
       "@/*": [
         "./*"
       ]

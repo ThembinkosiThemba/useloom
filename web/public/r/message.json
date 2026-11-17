@@ -9,9 +9,9 @@
     "lucide-react"
   ],
   "registryDependencies": [
-    "@loom/markdown",
-    "@loom/tool",
-    "@loom/interaction"
+    "https://loom.mkhonta.com/r/markdown.json",
+    "https://loom.mkhonta.com/r/tool.json",
+    "https://loom.mkhonta.com/r/interaction.json"
   ],
   "files": [
     {

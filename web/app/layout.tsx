@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Loom: a fully capable agent in one command",
+  title: "Loom: the interface for your agents",
   description:
-    "The full-stack TypeScript framework for putting AI agents inside the product you already run: your auth, your data, your UI. Built on the AI SDK, on any model.",
+    "Chat, tool, approval and sign-in components that work with eve. Install them as source with shadcn, connect them with one hook, and theme them with one set of tokens.",
   icons: {
     icon: [
       {

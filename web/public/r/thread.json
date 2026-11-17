@@ -7,9 +7,9 @@
     "lucide-react"
   ],
   "registryDependencies": [
-    "@loom/message-list",
-    "@loom/composer",
-    "@loom/status"
+    "https://loom.mkhonta.com/r/message-list.json",
+    "https://loom.mkhonta.com/r/composer.json",
+    "https://loom.mkhonta.com/r/status.json"
   ],
   "files": [
     {

@@ -9,7 +9,7 @@
     "lucide-react"
   ],
   "registryDependencies": [
-    "@loom/interaction"
+    "https://loom.mkhonta.com/r/interaction.json"
   ],
   "files": [
     {
