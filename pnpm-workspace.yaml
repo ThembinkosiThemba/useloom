@@ -1,17 +1,9 @@
 packages:
   - web
   - docs
-  - packages/*
-  - examples/*
-  - packages/useloom/templates/*
 
 allowBuilds:
   '@parcel/watcher': false
   esbuild: true
   sharp: false
   unrs-resolver: false
-
-minimumReleaseAgeExclude:
-  - '@ai-sdk/anthropic@4.0.80'
-  - '@ai-sdk/provider-utils@5.0.60'
-  - useloom@0.3.0 || 0.5.0 || 0.5.1 || 0.6.0 || 0.6.1 || 0.6.2
