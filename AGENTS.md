@@ -4,7 +4,8 @@ Loom is a design kit for agents built on [eve](https://eve.dev): chat, tool and 
 
 ## Layout
 
-- `registry/` — kit source. `_seed/` holds the framework-era chat UI as reference only (not built); delete it once ported.
+- `registry/` — kit source. `registry.json` lists the items; files under `src/` sit where they land in a user's app (`@/lib/loom/...`, `@/components/loom/...`), so imports need no rewriting. `pnpm registry:build` writes the item JSON to `web/public/r/` (committed; CI fails if stale). `_seed/` holds the framework-era chat UI as reference only (not built); delete it once ported.
+- No package dependencies in `registry/`: items declare their npm deps in `registry.json`, which install in the user's app.
 - `web/` — Next.js landing site. Rewrites `/docs/*` to the docs app.
 - `docs/` — Blume docs site served under `/docs` (`deployment.base`), content in `docs/content/`.
 - `.github/workflows/ci.yml` — CI builds docs and web.

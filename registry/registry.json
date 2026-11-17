@@ -1,0 +1,100 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "loom",
+  "homepage": "https://loom.mkhonta.com",
+  "items": [
+    {
+      "name": "theme",
+      "type": "registry:theme",
+      "title": "Loom theme",
+      "description": "Loom's design tokens for light and dark, exposed to Tailwind as loom-* colors, radii, shadow and easing.",
+      "cssVars": {
+        "theme": {
+          "color-loom-bg": "var(--loom-bg)",
+          "color-loom-fg": "var(--loom-fg)",
+          "color-loom-muted": "var(--loom-muted)",
+          "color-loom-subtle": "var(--loom-subtle)",
+          "color-loom-surface": "var(--loom-surface)",
+          "color-loom-border": "var(--loom-border)",
+          "color-loom-ring": "var(--loom-ring)",
+          "color-loom-accent": "var(--loom-accent)",
+          "color-loom-accent-fg": "var(--loom-accent-fg)",
+          "color-loom-accent-soft": "var(--loom-accent-soft)",
+          "color-loom-user": "var(--loom-user)",
+          "color-loom-user-fg": "var(--loom-user-fg)",
+          "color-loom-success": "var(--loom-success)",
+          "color-loom-warning": "var(--loom-warning)",
+          "color-loom-danger": "var(--loom-danger)",
+          "color-loom-danger-soft": "var(--loom-danger-soft)",
+          "radius-loom": "var(--loom-radius)",
+          "radius-loom-sm": "var(--loom-radius-sm)",
+          "shadow-loom": "var(--loom-shadow)",
+          "ease-loom": "var(--loom-ease)"
+        },
+        "light": {
+          "loom-bg": "oklch(0.992 0.003 85)",
+          "loom-fg": "oklch(0.2 0.012 270)",
+          "loom-muted": "oklch(0.52 0.012 270)",
+          "loom-subtle": "oklch(0.968 0.005 85)",
+          "loom-surface": "oklch(1 0 0)",
+          "loom-border": "oklch(0.9 0.008 85)",
+          "loom-ring": "oklch(0.5 0.19 278)",
+          "loom-accent": "oklch(0.5 0.19 278)",
+          "loom-accent-fg": "oklch(0.99 0 0)",
+          "loom-accent-soft": "oklch(0.95 0.035 278)",
+          "loom-user": "oklch(0.94 0.02 278)",
+          "loom-user-fg": "oklch(0.2 0.012 270)",
+          "loom-success": "oklch(0.55 0.13 155)",
+          "loom-warning": "oklch(0.68 0.14 70)",
+          "loom-danger": "oklch(0.55 0.19 25)",
+          "loom-danger-soft": "oklch(0.96 0.03 25)",
+          "loom-shadow": "0 1px 2px oklch(0.2 0.012 270 / 0.06), 0 12px 32px -8px oklch(0.2 0.012 270 / 0.16)",
+          "loom-radius": "0.875rem",
+          "loom-radius-sm": "0.5rem",
+          "loom-ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+        },
+        "dark": {
+          "loom-bg": "oklch(0.17 0.008 275)",
+          "loom-fg": "oklch(0.95 0.005 85)",
+          "loom-muted": "oklch(0.7 0.01 275)",
+          "loom-subtle": "oklch(0.21 0.01 275)",
+          "loom-surface": "oklch(0.23 0.012 275)",
+          "loom-border": "oklch(0.3 0.012 275)",
+          "loom-ring": "oklch(0.72 0.15 278)",
+          "loom-accent": "oklch(0.72 0.15 278)",
+          "loom-accent-fg": "oklch(0.17 0.01 275)",
+          "loom-accent-soft": "oklch(0.28 0.06 278)",
+          "loom-user": "oklch(0.27 0.03 278)",
+          "loom-user-fg": "oklch(0.95 0.005 85)",
+          "loom-success": "oklch(0.74 0.14 155)",
+          "loom-warning": "oklch(0.8 0.13 75)",
+          "loom-danger": "oklch(0.7 0.17 25)",
+          "loom-danger-soft": "oklch(0.28 0.06 25)",
+          "loom-shadow": "0 1px 2px oklch(0 0 0 / 0.3), 0 12px 32px -8px oklch(0 0 0 / 0.5)"
+        }
+      }
+    },
+    {
+      "name": "core",
+      "type": "registry:lib",
+      "title": "Loom core",
+      "description": "The data types every Loom component renders (messages, parts, tool calls, interactions) and small utilities.",
+      "registryDependencies": ["@loom/theme"],
+      "files": [
+        { "path": "registry/src/lib/loom/types.ts", "type": "registry:lib", "target": "@lib/loom/types.ts" },
+        { "path": "registry/src/lib/loom/utils.ts", "type": "registry:lib", "target": "@lib/loom/utils.ts" }
+      ]
+    },
+    {
+      "name": "eve",
+      "type": "registry:lib",
+      "title": "eve adapter",
+      "description": "useLoomEve: connects Loom components to an eve agent through useEveAgent.",
+      "dependencies": ["eve@^1.0.1"],
+      "registryDependencies": ["@loom/core"],
+      "files": [
+        { "path": "registry/src/lib/loom/eve.ts", "type": "registry:lib", "target": "@lib/loom/eve.ts" }
+      ]
+    }
+  ]
+}

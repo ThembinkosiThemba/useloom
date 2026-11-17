@@ -7,6 +7,7 @@
     "dev:web": "pnpm --filter web dev",
     "dev:docs": "pnpm --filter docs dev",
     "build": "pnpm --filter docs build && pnpm --filter web build",
+    "registry:build": "pnpm dlx shadcn@4.23.0 build registry/registry.json --output web/public/r",
     "push": "node scripts/push.mjs"
   },
   "packageManager": "pnpm@11.18.0"

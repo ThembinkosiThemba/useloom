@@ -1,0 +1,17 @@
+{
+  // Mirrors a default shadcn app: files under src/ land at the same paths in the user's project,
+  // so `@/lib/loom/...` imports are already correct after `shadcn add`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "isolatedModules": true,
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src"]
+}
