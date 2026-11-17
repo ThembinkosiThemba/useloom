@@ -13,7 +13,7 @@ import { APPROVAL_CALL, QUESTION, SETTLED, SIGN_IN, TOOL_CALLS } from "./samples
 export function LiveThread() {
   const chat = useDemoChat();
   return (
-    <div className="loom-dark h-[600px] overflow-hidden rounded-xl text-left ring-1 ring-black/30 shadow-[0_40px_80px_-32px_oklch(0.3_0.08_122/0.55)]">
+    <div className="loom-dark relative h-[560px] overflow-hidden rounded-xl text-left ring-1 ring-black/40">
       <LoomThread chat={chat} title="Support" composer={{ placeholder: "Ask the demo agent…" }} />
     </div>
   );

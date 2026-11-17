@@ -74,14 +74,17 @@ export function LoomErrorNotice({ error, onRetry, retryLabel, className }: LoomE
   const { labels } = useLoom();
   if (!error) return null;
   return (
-    <div role="alert" data-slot="loom-error" className={cx("flex flex-col gap-1 border-l-2 border-loom-danger pl-4 text-sm", className)}>
-      <span className="font-medium text-loom-danger">{labels.error}</span>
-      {error.message ? <span className="break-words text-loom-muted">{error.message}</span> : null}
+    <div role="alert" data-slot="loom-error" className={cx("flex flex-col gap-1 text-sm", className)}>
+      <span className="flex items-center gap-2 font-medium text-loom-danger">
+        <span aria-hidden className="size-[7px] rounded-full bg-loom-danger" />
+        {labels.error}
+      </span>
+      {error.message ? <span className="pl-[15px] break-words text-loom-muted">{error.message}</span> : null}
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 self-start text-loom-fg underline decoration-loom-border underline-offset-4 hover:decoration-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring"
+          className="mt-1 ml-[15px] self-start text-loom-fg underline decoration-loom-border underline-offset-4 hover:decoration-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring"
         >
           {retryLabel ?? labels.newSession}
         </button>

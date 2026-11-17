@@ -44,7 +44,7 @@ function DefaultToolCard({ part, className }: LoomToolCardProps) {
           </span>
         </CollapsibleTrigger>
         <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-loom">
-          <div className="mt-1 mb-2 ml-[3px] flex flex-col gap-3 border-l border-loom-border pl-[18px]">
+          <div className="mt-1 mb-2 flex flex-col gap-3 rounded-loom-sm bg-loom-subtle px-3.5 py-3">
             {hasInput ? <Value label={labels.input} value={input} /> : null}
             {hasOutput ? <Value label={labels.output} value={part.output} /> : null}
             {part.error ? (
@@ -57,7 +57,7 @@ function DefaultToolCard({ part, className }: LoomToolCardProps) {
         </CollapsiblePanel>
       </Collapsible>
       {part.interaction ? (
-        <div className="mt-2 mb-1 ml-[3px] border-l-2 border-loom-fg pl-4 data-[settled]:border-loom-border" data-settled={part.interaction.status === "settled" || undefined}>
+        <div className="mt-1.5 mb-1">
           <LoomInteractionCard interaction={part.interaction} bare />
         </div>
       ) : null}

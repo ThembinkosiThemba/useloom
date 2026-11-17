@@ -39,9 +39,7 @@ export function CopyCommand({
   const { copied, copy } = useCopy(command);
 
   return (
-    <div
-      className={`flex h-14 w-full max-w-[560px] items-center gap-3 rounded-md border border-foreground/90 bg-code pr-1.5 pl-4 font-mono text-[14px] ${className}`}
-    >
+    <div className={`flex h-11 w-full max-w-[520px] items-center gap-3 rounded-lg bg-subtle pr-1 pl-4 font-mono text-[13px] ${className}`}>
       <span aria-hidden className="text-muted select-none">
         $
       </span>
@@ -50,10 +48,10 @@ export function CopyCommand({
         type="button"
         onClick={copy}
         aria-label={copied ? "Copied" : `Copy "${command}"`}
-        className="flex h-11 shrink-0 items-center gap-2 rounded-[5px] bg-signal px-3.5 font-sans text-sm font-semibold text-signal-foreground transition-[filter,scale] duration-150 hover:brightness-95 active:scale-[0.97]"
+        title={copied ? "Copied" : "Copy"}
+        className="grid size-9 shrink-0 place-items-center rounded-md text-muted transition-[color,background-color,scale] duration-150 hover:bg-background hover:text-foreground active:scale-[0.94]"
       >
-        {copied ? <Check size={16} /> : <Copy size={16} />}
-        <span className="max-sm:sr-only">{copied ? "Copied" : "Copy"}</span>
+        {copied ? <Check size={15} /> : <Copy size={15} />}
       </button>
       <span aria-live="polite" className="sr-only">
         {copied ? "Copied to clipboard" : ""}

@@ -41,31 +41,33 @@ export default function Home() {
 
       <main className="flex-1">
         <Frame className="border-b">
-          <div className="px-5 pt-16 pb-12 sm:px-8 sm:pt-24 lg:px-12 lg:pt-28 lg:pb-14">
-            <h1 className="max-w-[15ch] text-5xl font-medium tracking-[-0.045em] text-balance sm:text-7xl xl:text-8xl">The interface for your agents</h1>
-            <div className="mt-10 grid gap-8 lg:mt-14 lg:grid-cols-12 lg:items-end lg:gap-10">
-              <p className="max-w-[44ch] text-lg/8 text-pretty text-muted lg:col-span-6">
-                Chat, tool calls, approvals and sign-ins as components you install into your app and own. Connect them with one hook and
-                your agent looks like it belongs in your product.
+          <div className="grid items-center gap-16 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:px-12 lg:pt-24 lg:pb-28">
+            <div>
+              <h1 className="max-w-[12ch] text-5xl font-medium tracking-[-0.045em] text-balance sm:text-7xl">
+                The interface for your <Marked>agents</Marked>
+              </h1>
+              <p className="mt-7 max-w-[42ch] text-lg/8 text-pretty text-muted">
+                Chat, tool calls, approvals and sign-ins as components you install into your app and own. Connect them with one hook and your
+                agent looks like it belongs in your product.
               </p>
-              <div className="flex flex-col gap-3 lg:col-span-6 lg:items-end">
-                <CopyCommand command={`npx shadcn@latest add ${REGISTRY}/thread.json`} />
-                <div className="flex w-full max-w-[560px] items-center gap-5 text-sm">
-                  <Link href="/components" className="inline-flex items-center gap-1.5 font-medium transition-opacity hover:opacity-70">
-                    Browse components
-                    <ArrowRight size={15} />
-                  </Link>
-                  <CopyPrompt />
-                </div>
+              <CopyCommand className="mt-9" command={`npx shadcn@latest add ${REGISTRY}/thread.json`} />
+              <div className="mt-5 flex items-center gap-6 text-sm">
+                <Link href="/components" className="inline-flex items-center gap-1.5 font-medium transition-opacity hover:opacity-70">
+                  Browse components
+                  <ArrowRight size={15} />
+                </Link>
+                <CopyPrompt />
               </div>
             </div>
+            <figure className="m-0">
+              {/* A solid block offset behind the demo, like a misregistered print. */}
+              <div className="relative">
+                <div aria-hidden className="absolute inset-0 translate-x-3 translate-y-3 rounded-xl bg-signal sm:translate-x-4 sm:translate-y-4" />
+                <LiveThread />
+              </div>
+              <figcaption className="mt-8 text-sm/6 text-muted">The real components with a scripted agent. Approve or deny the refund, or ask it something.</figcaption>
+            </figure>
           </div>
-          <figure className="m-0 border-t border-border bg-signal p-3 sm:p-8 lg:p-12">
-            <LiveThread />
-            <figcaption className="mt-4 px-1 text-sm/6 text-signal-foreground/75">
-              The real components, with a scripted agent. Approve or deny the refund, or ask it something.
-            </figcaption>
-          </figure>
         </Frame>
 
         <Frame className="border-b">
@@ -126,21 +128,21 @@ export default function Home() {
           </ol>
         </Frame>
 
-        <section className="bg-signal text-signal-foreground">
-          <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
-            <h2 className="max-w-[14ch] text-5xl font-medium tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">Give your agent a face</h2>
-            <p className="mt-6 max-w-[44ch] text-lg/8 text-pretty opacity-80">
-              Install the thread, connect it with one hook, and change anything you like. It's your code.
-            </p>
+        <section>
+          <div className="mx-auto flex max-w-7xl flex-col items-start px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
+            <h2 className="max-w-[14ch] text-5xl font-medium tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
+              Give your agent a <Marked>face</Marked>
+            </h2>
+            <p className="mt-6 max-w-[44ch] text-lg/8 text-pretty text-muted">Install the thread, connect it with one hook, and change anything you like. It's your code.</p>
             <div className="mt-10 flex flex-wrap items-center gap-6">
               <Link
                 href="/docs/installation"
-                className="inline-flex h-12 items-center gap-2 rounded-md bg-signal-foreground px-5 text-sm font-semibold text-signal transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97]"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97]"
               >
                 Read the docs
                 <ArrowRight size={16} />
               </Link>
-              <Link href="/components" className="text-sm font-medium underline decoration-signal-foreground/30 underline-offset-4 hover:decoration-signal-foreground">
+              <Link href="/components" className="text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-foreground">
                 Browse components
               </Link>
             </div>
@@ -153,12 +155,22 @@ export default function Home() {
   );
 }
 
-/** The page's ruled frame: lines at the container's edges, one section after another. */
+/** One section of the page, separated from the next by a soft rule. */
 function Frame({ className = "", children }: { className?: string; children: React.ReactNode }) {
   return (
     <section className={`border-border ${className}`}>
-      <div className="mx-auto max-w-7xl border-border xl:border-x">{children}</div>
+      <div className="mx-auto max-w-7xl">{children}</div>
     </section>
+  );
+}
+
+/** A highlighter stroke behind a word: the signal color, laid low like a marker pass. */
+function Marked({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="relative whitespace-nowrap">
+      <span aria-hidden className="absolute inset-x-[-0.06em] bottom-[0.08em] h-[0.42em] -skew-x-6 rounded-[0.1em] bg-signal" />
+      <span className="relative">{children}</span>
+    </span>
   );
 }
 

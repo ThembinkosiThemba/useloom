@@ -10,19 +10,32 @@ import { cx } from "@/lib/loom/utils";
 
 export interface LoomInteractionCardProps {
   readonly interaction: LoomInteraction;
-  /** Drops the left rule, for use inside another part such as a tool call. */
+  /** Leaves out the kind label, for use where the context already says it, like a tool call. */
   readonly bare?: boolean;
   readonly className?: string;
 }
 
 /**
  * Something the agent asked a person: approve a call, pick an option, write an answer, sign in.
- * Kinds this version doesn't know still render from the request's prompt, options, free text and
- * link, so a newer eve never leaves a person unable to answer.
+ * While it waits it sits on a soft surface with a pulsing dot; once answered it folds into one
+ * quiet line. Kinds this version doesn't know still render from the request's prompt, options,
+ * free text and link, so a newer eve never leaves a person unable to answer.
  */
 export function LoomInteractionCard({ interaction, bare = false, className }: LoomInteractionCardProps) {
+  const { labels } = useLoom();
   const { request, status } = interaction;
-  const open = status === "open";
+
+  if (status !== "open") {
+    return (
+      <section data-slot="loom-interaction" data-kind={request.kind} data-status={status} aria-label={request.title ?? request.prompt} className={className}>
+        <Settled interaction={interaction} />
+      </section>
+    );
+  }
+
+  const options = request.options ?? [];
+  // A plain yes-or-no reads best as one line: the question, then its answers beside it.
+  const inline = request.kind === "approval" && request.display !== "select" && options.length > 0 && options.length <= 3 && !request.allowFreeform && !request.link;
 
   return (
     <section
@@ -30,13 +43,21 @@ export function LoomInteractionCard({ interaction, bare = false, className }: Lo
       data-kind={request.kind}
       data-status={status}
       aria-label={request.title ?? request.prompt}
-      className={cx("flex flex-col gap-3 text-sm", !bare && "border-l-2 pl-4", !bare && (open ? "border-loom-fg" : "border-loom-border"), className)}
+      className={cx("flex flex-col gap-3 rounded-loom bg-loom-subtle p-4 text-sm", className)}
     >
-      <header className="flex flex-col gap-0.5">
-        {request.title ? <p className="font-medium text-loom-fg">{request.title}</p> : null}
-        <p className={cx("leading-relaxed text-pretty", request.title || !open ? "text-loom-muted" : "text-loom-fg")}>{request.prompt}</p>
-      </header>
-      {open ? <OpenBody interaction={interaction} /> : <Settled interaction={interaction} />}
+      {bare ? null : (
+        <p className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-loom-muted uppercase">
+          <span aria-hidden className="size-[7px] animate-pulse rounded-full bg-loom-warning" />
+          {labels.kinds[request.kind] ?? labels.asked}
+        </p>
+      )}
+      <div className={cx("flex flex-col gap-3", inline && "sm:flex-row sm:items-center sm:justify-between sm:gap-6")}>
+        <header className="flex min-w-0 flex-col gap-0.5">
+          {request.title ? <p className="font-medium text-loom-fg">{request.title}</p> : null}
+          <p className={cx("leading-relaxed text-pretty", request.title ? "text-loom-muted" : "text-loom-fg")}>{request.prompt}</p>
+        </header>
+        <OpenBody interaction={interaction} />
+      </div>
     </section>
   );
 }
@@ -89,7 +110,7 @@ function OpenBody({ interaction }: { readonly interaction: LoomInteraction }) {
       {options.length > 0 && select ? (
         <SelectOptions options={options} initial={request.initialOptionId} disabled={disabled} onSubmit={(optionId) => answer({ optionId })} />
       ) : options.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {options.map((option, index) => (
             <button
               key={option.id}
@@ -151,7 +172,7 @@ function SelectOptions({
   const [value, setValue] = useState<string | null>(initial ?? null);
   return (
     <div className="flex flex-col gap-3">
-      <RadioGroup<string> value={value} onValueChange={setValue} disabled={disabled} loop className="flex flex-col divide-y divide-loom-border border-y border-loom-border">
+      <RadioGroup<string> value={value} onValueChange={setValue} disabled={disabled} loop className="flex flex-col divide-y divide-loom-border">
         {options.map((option) => (
           <label key={option.id} className="group/option flex cursor-pointer items-baseline gap-3 py-2.5">
             <Radio
@@ -218,6 +239,6 @@ export function buttonClass(variant: "primary" | "danger" | "default"): string {
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-loom-ring disabled:pointer-events-none disabled:opacity-40",
     variant === "primary" && "bg-loom-accent text-loom-accent-fg hover:opacity-85",
     variant === "danger" && "bg-loom-danger text-loom-accent-fg hover:opacity-85",
-    variant === "default" && "bg-loom-subtle text-loom-fg hover:bg-loom-border/70",
+    variant === "default" && "bg-loom-bg text-loom-fg shadow-[0_0_0_1px_var(--loom-border)] hover:bg-loom-surface",
   );
 }

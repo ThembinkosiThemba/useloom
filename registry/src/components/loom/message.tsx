@@ -75,7 +75,7 @@ function Reasoning({ part }: { readonly part: LoomReasoningPart }) {
         <ChevronRight aria-hidden className="size-3 transition-transform duration-200 ease-loom group-data-open/trigger:rotate-90" />
       </CollapsibleTrigger>
       <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-loom">
-        <p className="mt-2 ml-[3px] border-l border-loom-border pl-[18px] leading-relaxed whitespace-pre-wrap text-loom-muted">{part.text}</p>
+        <p className="mt-2 rounded-loom-sm bg-loom-subtle px-3.5 py-3 leading-relaxed whitespace-pre-wrap text-loom-muted">{part.text}</p>
       </CollapsiblePanel>
     </Collapsible>
   );
