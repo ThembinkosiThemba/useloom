@@ -4,6 +4,7 @@ import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { LoomStateMark } from "@/components/loom/shuttle";
 import { useLoom } from "@/lib/loom/context";
 import type { LoomAnswer, LoomInteraction, LoomInteractionOption } from "@/lib/loom/types";
 import { cx } from "@/lib/loom/utils";
@@ -46,10 +47,7 @@ export function LoomInteractionCard({ interaction, bare = false, className }: Lo
       className={cx("flex flex-col gap-3 rounded-loom bg-loom-subtle p-4 text-sm", className)}
     >
       {bare ? null : (
-        <p className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-loom-muted uppercase">
-          <span aria-hidden className="size-[7px] animate-pulse rounded-full bg-loom-warning" />
-          {labels.kinds[request.kind] ?? labels.asked}
-        </p>
+        <p className="font-mono text-[11px] tracking-wider text-loom-warning uppercase">{labels.kinds[request.kind] ?? labels.asked}</p>
       )}
       <div className={cx("flex flex-col gap-3", inline && "sm:flex-row sm:items-center sm:justify-between sm:gap-6")}>
         <header className="flex min-w-0 flex-col gap-0.5">
@@ -224,7 +222,7 @@ function Settled({ interaction }: { readonly interaction: LoomInteraction }) {
   const chosen = request.options?.find((option) => option.id === answer?.optionId)?.label;
   return (
     <p className="flex items-center gap-2 font-mono text-xs text-loom-muted">
-      <span aria-hidden className={cx("size-1.5 rounded-full", outcome === "accepted" ? "bg-loom-success" : "bg-loom-muted")} />
+      <LoomStateMark state={outcome === "accepted" ? "accepted" : "cancelled"} className="w-auto" />
       <span>{(outcome && labels.outcomes[outcome]) ?? outcome}</span>
       {chosen || answer?.text ? <span className="text-loom-fg">{chosen ?? answer?.text}</span> : null}
     </p>

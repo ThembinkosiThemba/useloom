@@ -89,7 +89,8 @@
       "files": [
         { "path": "registry/src/lib/loom/types.ts", "type": "registry:lib", "target": "@lib/loom/types.ts" },
         { "path": "registry/src/lib/loom/context.tsx", "type": "registry:lib", "target": "@lib/loom/context.tsx" },
-        { "path": "registry/src/lib/loom/utils.ts", "type": "registry:lib", "target": "@lib/loom/utils.ts" }
+        { "path": "registry/src/lib/loom/utils.ts", "type": "registry:lib", "target": "@lib/loom/utils.ts" },
+        { "path": "registry/src/components/loom/shuttle.tsx", "type": "registry:component", "target": "@components/loom/shuttle.tsx" }
       ]
     },
     {

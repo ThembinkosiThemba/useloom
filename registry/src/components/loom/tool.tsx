@@ -3,6 +3,7 @@
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 
 import { LoomInteractionCard } from "@/components/loom/interaction";
+import { LoomStateMark } from "@/components/loom/shuttle";
 import { useLoom } from "@/lib/loom/context";
 import type { LoomToolPart } from "@/lib/loom/types";
 import { cx, formatValue } from "@/lib/loom/utils";
@@ -36,7 +37,7 @@ function DefaultToolCard({ part, className }: LoomToolCardProps) {
     <div data-slot="loom-tool" data-state={part.state} className={cx("flex flex-col text-sm", className)}>
       <Collapsible>
         <CollapsibleTrigger className="group/trigger -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-loom-sm px-2 py-1.5 text-left transition-colors duration-150 hover:bg-loom-subtle focus-visible:outline-2 focus-visible:outline-loom-ring">
-          <StateDot state={part.state} />
+          <LoomStateMark state={part.state} />
           <span className="min-w-0 truncate text-loom-fg">{part.label}</span>
           <span className="hidden min-w-0 flex-1 truncate font-mono text-xs text-loom-muted sm:inline">{part.name}</span>
           <span className={cx("ml-auto shrink-0 font-mono text-xs", failed ? "text-loom-danger" : "text-loom-muted")}>
@@ -74,17 +75,3 @@ function Value({ label, value }: { readonly label: string; readonly value: unkno
   );
 }
 
-/** A dot whose color says where the call stands; it breathes while the call is in flight. */
-function StateDot({ state }: { readonly state: string }) {
-  const color =
-    state === "completed"
-      ? "bg-loom-success"
-      : state === "failed"
-        ? "bg-loom-danger"
-        : state === "approval" || state === "requested" || state === "blocked"
-          ? "bg-loom-warning"
-          : state === "streaming" || state === "running"
-            ? "bg-loom-fg animate-pulse"
-            : "bg-loom-muted/50";
-  return <span aria-hidden className={cx("size-[7px] shrink-0 rounded-full", color)} />;
-}

@@ -1,7 +1,9 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+
+import { LoomShuttle, LoomStateMark } from "@/components/loom/shuttle";
 
 import { useLoom } from "@/lib/loom/context";
 import type { LoomActivity } from "@/lib/loom/types";
@@ -21,28 +23,12 @@ export function LoomActivityLine({ activity, status, className }: LoomActivityLi
   const waiting = activity.kind === "waiting-on-interaction";
   return (
     <p role="status" data-slot="loom-activity" data-kind={activity.kind} className={cx("flex items-center gap-2.5 font-mono text-xs text-loom-muted", className)}>
-      {waiting ? <span aria-hidden className="size-[7px] rounded-full bg-loom-warning" /> : <Spinner />}
+      {waiting ? <LoomStateMark state="open" /> : <LoomShuttle className="mx-px" />}
       <span>{text}</span>
     </p>
   );
 }
 
-const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
-/** A braille spinner: steady, text-sized, and still when people ask for less motion. */
-function Spinner() {
-  const [frame, setFrame] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setInterval(() => setFrame((f) => (f + 1) % FRAMES.length), 80);
-    return () => window.clearInterval(id);
-  }, []);
-  return (
-    <span aria-hidden className="w-[7px] text-loom-fg">
-      {FRAMES[frame]}
-    </span>
-  );
-}
 
 function describe(activity: LoomActivity, labels: ReturnType<typeof useLoom>["labels"]): string | undefined {
   switch (activity.kind) {
@@ -76,15 +62,15 @@ export function LoomErrorNotice({ error, onRetry, retryLabel, className }: LoomE
   return (
     <div role="alert" data-slot="loom-error" className={cx("flex flex-col gap-1 text-sm", className)}>
       <span className="flex items-center gap-2 font-medium text-loom-danger">
-        <span aria-hidden className="size-[7px] rounded-full bg-loom-danger" />
+        <LoomStateMark state="failed" className="w-auto" />
         {labels.error}
       </span>
-      {error.message ? <span className="pl-[15px] break-words text-loom-muted">{error.message}</span> : null}
+      {error.message ? <span className="pl-[17px] break-words text-loom-muted">{error.message}</span> : null}
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 ml-[15px] self-start text-loom-fg underline decoration-loom-border underline-offset-4 hover:decoration-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring"
+          className="mt-1 ml-[17px] self-start text-loom-fg underline decoration-loom-border underline-offset-4 hover:decoration-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring"
         >
           {retryLabel ?? labels.newSession}
         </button>

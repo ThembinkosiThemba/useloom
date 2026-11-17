@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { LoomInteractionCard } from "@/components/loom/interaction";
 import { LoomMarkdown } from "@/components/loom/markdown";
+import { LoomShuttle } from "@/components/loom/shuttle";
 import { LoomToolCard } from "@/components/loom/tool";
 import { useLoom } from "@/lib/loom/context";
 import type { LoomFilePart, LoomMessage, LoomPart, LoomReasoningPart } from "@/lib/loom/types";
@@ -71,7 +72,8 @@ function Reasoning({ part }: { readonly part: LoomReasoningPart }) {
   return (
     <Collapsible className="text-sm">
       <CollapsibleTrigger className="group/trigger inline-flex items-center gap-1.5 rounded-loom-sm py-0.5 font-mono text-xs text-loom-muted transition-colors duration-150 hover:text-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring">
-        <span className={cx(live && "animate-pulse")}>{live ? labels.thinking : labels.thought}</span>
+        {live ? <LoomShuttle /> : null}
+        <span>{live ? labels.thinking : labels.thought}</span>
         <ChevronRight aria-hidden className="size-3 transition-transform duration-200 ease-loom group-data-open/trigger:rotate-90" />
       </CollapsibleTrigger>
       <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-loom">
