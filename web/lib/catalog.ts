@@ -101,7 +101,7 @@ return <LoomThread chat={chat} title="Support" />;`,
     title: "Inline",
     group: "Layouts",
     summary: "The agent in a card inside a page.",
-    usage: `<LoomInline chat={chat} className="h-[480px]" />`,
+    usage: `<LoomInline chat={chat} className="h-120" />`,
   },
   {
     name: "page",

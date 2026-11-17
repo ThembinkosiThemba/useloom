@@ -39,7 +39,7 @@ export function CopyCommand({
   const { copied, copy } = useCopy(command);
 
   return (
-    <div className={`flex h-11 w-full max-w-[520px] items-center gap-3 rounded-lg bg-subtle pr-1 pl-4 font-mono text-[13px] ${className}`}>
+    <div className={`flex h-11 w-full max-w-130 items-center gap-3 rounded-lg bg-subtle pr-1 pl-4 font-mono text-[13px] ${className}`}>
       <span aria-hidden className="text-muted select-none">
         $
       </span>
