@@ -78,7 +78,7 @@ export function LoomWidget({
           aria-label={isOpen ? labels.close : labels.open}
           className={cx(
             "fixed bottom-5 z-50 inline-grid size-13 place-items-center rounded-full bg-loom-accent text-loom-accent-fg shadow-loom",
-            "transition-[scale,background-color] duration-200 ease-loom hover:scale-105 hover:bg-loom-accent/90 active:scale-95",
+            "transition-[scale,background-color] duration-150 ease-loom hover:opacity-90 active:scale-[0.96]",
             "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-loom-ring",
             left ? "left-5" : "right-5",
           )}
@@ -94,7 +94,7 @@ export function LoomWidget({
         collisionPadding={16}
         initialFocus={() => input.current}
         className={cx(
-          "z-50 flex h-[min(680px,calc(100dvh-7rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-loom border border-loom-border bg-loom-bg shadow-loom outline-none",
+          "z-50 flex h-[min(680px,calc(100dvh-7rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-loom bg-loom-bg shadow-loom ring-1 ring-loom-border outline-none",
           "origin-(--transform-origin) transition-[opacity,scale,translate] duration-200 ease-loom",
           "data-starting-style:translate-y-2 data-starting-style:scale-[0.98] data-starting-style:opacity-0",
           "data-ending-style:translate-y-2 data-ending-style:scale-[0.98] data-ending-style:opacity-0",

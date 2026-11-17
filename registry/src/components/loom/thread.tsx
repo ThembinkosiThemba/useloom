@@ -46,8 +46,8 @@ function ThreadBody({ chat, title, actions, onClose, empty, composer, inputRef, 
   return (
     <div data-slot="loom-thread" className={cx("flex h-full min-h-0 flex-col bg-loom-bg text-loom-fg", className)}>
       {title === false ? null : (
-        <header className="flex h-12 shrink-0 items-center gap-1 border-b border-loom-border px-3">
-          <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold">{title ?? labels.title}</h2>
+        <header className="flex h-12 shrink-0 items-center gap-1 px-3">
+          <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-medium">{title ?? labels.title}</h2>
           {actions}
           <HeaderButton label={labels.newSession} onClick={chat.newSession} disabled={!started}>
             <SquarePen aria-hidden className="size-4" />

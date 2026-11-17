@@ -10,10 +10,10 @@ export interface LoomPageProps extends LoomThreadProps {
   readonly sidebar?: ReactNode;
 }
 
-/** The agent as a whole page: the conversation centered, with an optional sidebar. */
+/** The agent as a whole page, with an optional sidebar. It fills its container: give that the height, e.g. `h-dvh`. */
 export function LoomPage({ sidebar, className, ...props }: LoomPageProps) {
   return (
-    <div data-slot="loom-page" className={cx("flex h-dvh min-h-0 bg-loom-bg text-loom-fg", className)}>
+    <div data-slot="loom-page" className={cx("flex h-full min-h-0 bg-loom-bg text-loom-fg", className)}>
       {sidebar ? <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-loom-border bg-loom-subtle md:flex">{sidebar}</aside> : null}
       <main className="min-w-0 flex-1">
         <LoomThread {...props} />

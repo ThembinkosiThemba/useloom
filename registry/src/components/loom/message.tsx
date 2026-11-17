@@ -46,7 +46,7 @@ function LoomPartView({ part, user }: { readonly part: LoomPart; readonly user: 
   switch (part.type) {
     case "text":
       return user ? (
-        <div className="max-w-[85%] rounded-loom rounded-br-loom-sm bg-loom-user px-3.5 py-2 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-loom-user-fg">
+        <div className="max-w-[80%] rounded-[1.25rem] bg-loom-user px-4 py-2 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-loom-user-fg">
           {part.text}
         </div>
       ) : (
@@ -70,12 +70,12 @@ function Reasoning({ part }: { readonly part: LoomReasoningPart }) {
   const live = part.state === "streaming";
   return (
     <Collapsible className="text-sm">
-      <CollapsibleTrigger className="group/trigger inline-flex items-center gap-1 rounded-loom-sm py-0.5 text-loom-muted transition-colors duration-150 ease-loom hover:text-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring">
-        <ChevronRight aria-hidden className="size-3.5 transition-transform duration-200 ease-loom group-data-open/trigger:rotate-90" />
+      <CollapsibleTrigger className="group/trigger inline-flex items-center gap-1.5 rounded-loom-sm py-0.5 font-mono text-xs text-loom-muted transition-colors duration-150 hover:text-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring">
         <span className={cx(live && "animate-pulse")}>{live ? labels.thinking : labels.thought}</span>
+        <ChevronRight aria-hidden className="size-3 transition-transform duration-200 ease-loom group-data-open/trigger:rotate-90" />
       </CollapsibleTrigger>
       <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-loom">
-        <p className="mt-1.5 border-l-2 border-loom-border pl-3 leading-relaxed whitespace-pre-wrap text-loom-muted">{part.text}</p>
+        <p className="mt-2 ml-[3px] border-l border-loom-border pl-[18px] leading-relaxed whitespace-pre-wrap text-loom-muted">{part.text}</p>
       </CollapsiblePanel>
     </Collapsible>
   );
@@ -83,7 +83,7 @@ function Reasoning({ part }: { readonly part: LoomReasoningPart }) {
 
 function FileView({ part }: { readonly part: LoomFilePart }) {
   if (part.url && part.mediaType.startsWith("image/")) {
-    return <img src={part.url} alt={part.filename ?? ""} className="max-h-64 max-w-[85%] rounded-loom border border-loom-border object-cover" />;
+    return <img src={part.url} alt={part.filename ?? ""} className="max-h-64 max-w-[80%] rounded-loom object-cover" />;
   }
   const body = (
     <>
@@ -91,7 +91,7 @@ function FileView({ part }: { readonly part: LoomFilePart }) {
       <span className="truncate">{part.filename ?? part.mediaType}</span>
     </>
   );
-  const chip = "inline-flex max-w-[85%] items-center gap-2 rounded-loom-sm border border-loom-border bg-loom-surface px-2.5 py-1.5 text-sm";
+  const chip = "inline-flex max-w-[80%] items-center gap-2 rounded-loom-sm bg-loom-subtle px-2.5 py-1.5 text-sm";
   return part.url ? (
     <a href={part.url} target="_blank" rel="noreferrer" className={cx(chip, "hover:bg-loom-subtle")}>
       {body}
