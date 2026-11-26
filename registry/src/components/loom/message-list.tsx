@@ -1,5 +1,8 @@
 "use client";
 
+import { createRovingFocus, definePrimitive } from "@ui-sdk/core";
+import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
+import { createParts } from "@ui-sdk/react/primitive";
 import { ArrowDown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -10,6 +13,31 @@ import { cx } from "@/lib/loom/utils";
 
 /** How close to the bottom, in pixels, still counts as reading the latest. */
 const STICK_THRESHOLD = 64;
+
+/**
+ * One Tab stop for the conversation: ↑ and ↓ move between messages, Home and End jump to the
+ * first and last. Keys pressed inside a message's own controls are left to them.
+ */
+const messageFocus = definePrimitive({
+  name: "loom-message-focus",
+  state: () => ({ focused: null as string | null }),
+  api: (context) => ({ roving: createRovingFocus(context, { slot: "item", key: "focused" }) }),
+  slots: (slot) => ({
+    root: slot({}),
+    item: slot<{ value: string }>({
+      props: { value: "string" },
+      attrs: (state, part) => ({ tabindex: part.api.roving.tabIndex(state, part) }),
+      on: {
+        keydown: (event, { el, api }) => {
+          if (el && event.target === el) api.roving.keydown(event, el);
+        },
+      },
+      bind: (el, part) => part.api.roving.bind(el, part),
+    }),
+  }),
+});
+
+const { Root: FocusGroup, Item: FocusItem } = createParts(messageFocus, { root: "div", item: "div" });
 
 export interface LoomMessageListProps {
   readonly messages: readonly LoomMessage[];
@@ -30,6 +58,13 @@ export function LoomMessageList({ messages, empty, footer, className }: LoomMess
   const content = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   const [away, setAway] = useState(false);
+  // Enter on a focused message opens its actions menu.
+  const menus = useRef(new Map<string, MenuController>());
+  const menuFor = (id: string) => {
+    let menu = menus.current.get(id);
+    if (!menu) menus.current.set(id, (menu = createMenuController()));
+    return menu;
+  };
 
   // Content grows while replies stream, without any new message: watch its size, not the data.
   useEffect(() => {
@@ -69,10 +104,25 @@ export function LoomMessageList({ messages, empty, footer, className }: LoomMess
           setAway(!atBottom);
         }}
       >
-        <div ref={content} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
-          {messages.length === 0 ? empty : messages.map((message) => <LoomMessageView key={message.id} message={message} />)}
+        <FocusGroup ref={content} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
+          {messages.length === 0
+            ? empty
+            : messages.map((message) => (
+                <FocusItem
+                  key={message.id}
+                  value={message.id}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+                    event.preventDefault();
+                    void menuFor(message.id).open({ focus: "first" });
+                  }}
+                  className="group/item -m-1.5 rounded-loom p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-loom-ring/40"
+                >
+                  <LoomMessageView message={message} actions={menuFor(message.id)} />
+                </FocusItem>
+              ))}
           {footer}
-        </div>
+        </FocusGroup>
       </div>
       <button
         type="button"

@@ -1,19 +1,20 @@
 "use client";
 
-import { SquarePen, X } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import { SquarePen, SquareSlash, X } from "lucide-react";
+import { useMemo, useState, type ReactNode, type Ref } from "react";
 
-import { LoomComposer, type LoomComposerProps } from "@/components/loom/composer";
+import { LoomCommandPalette, LoomCommandPaletteTrigger, createLoomCommandPaletteController } from "@/components/loom/command-palette";
+import { LoomComposer, createLoomComposerController, type LoomComposerProps } from "@/components/loom/composer";
 import { LoomMessageList } from "@/components/loom/message-list";
 import { LoomActivityLine, LoomEmptyState, LoomErrorNotice, type LoomEmptyStateProps } from "@/components/loom/status";
-import { LoomProvider, useLoom, type LoomLabels, type LoomToolRenderer } from "@/lib/loom/context";
+import { LoomProvider, useLoom, type LoomLabels, type LoomMessageActions, type LoomToolRenderer } from "@/lib/loom/context";
 import type { LoomChat } from "@/lib/loom/types";
 import { cx } from "@/lib/loom/utils";
 
 export interface LoomThreadProps {
   /** The conversation: `useLoomEve(...)`, or any `LoomChat`. */
   readonly chat: LoomChat;
-  /** Header title. `false` hides the header. Defaults to `labels.title`. */
+  /** Header title, e.g. a `LoomAgentPicker`. `false` hides the header. Defaults to `labels.title`. */
   readonly title?: ReactNode | false;
   /** Extra header controls, before the built-in ones. */
   readonly actions?: ReactNode;
@@ -23,32 +24,67 @@ export interface LoomThreadProps {
   readonly empty?: Omit<LoomEmptyStateProps, "onSuggestion">;
   /** Custom renderers by tool name. */
   readonly tools?: Readonly<Record<string, LoomToolRenderer>>;
+  /**
+   * Retry, Edit and rating in each message's actions menu. Edit defaults to loading the message
+   * into the composer; pass `edit: undefined` to hide it.
+   */
+  readonly messageActions?: LoomMessageActions;
   readonly labels?: Partial<LoomLabels>;
-  /** Passed to the composer: `accept`, `maxFileSize`, `placeholder`. */
-  readonly composer?: Pick<LoomComposerProps, "accept" | "maxFileSize" | "placeholder" | "autoFocus">;
+  /** Passed to the composer: attachments, slash commands, mentions, dictation, placeholder. */
+  readonly composer?: Pick<LoomComposerProps, "accept" | "maxFileSize" | "commands" | "searchMentions" | "voice" | "placeholder" | "autoFocus">;
+  /** Opens the command palette, like `"mod+k"`. It's offered in the header when there are commands. */
+  readonly commandShortcut?: string;
   readonly inputRef?: Ref<HTMLTextAreaElement>;
   readonly className?: string;
 }
 
 /** A whole conversation with an agent: header, messages, live activity and the message box. */
-export function LoomThread({ chat, labels, tools, ...props }: LoomThreadProps) {
+export function LoomThread({ chat, labels, tools, messageActions, ...props }: LoomThreadProps) {
+  const [composer] = useState(createLoomComposerController);
+  const actions = useMemo<LoomMessageActions>(
+    () => ({
+      edit: (message) => composer.setText(message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n")),
+      ...messageActions,
+    }),
+    [composer, messageActions],
+  );
   return (
-    <LoomProvider labels={labels} tools={tools} respond={chat.respond}>
-      <ThreadBody chat={chat} {...props} />
+    <LoomProvider labels={labels} tools={tools} respond={chat.respond} messageActions={actions}>
+      <ThreadBody chat={chat} composerController={composer} {...props} />
     </LoomProvider>
   );
 }
 
-function ThreadBody({ chat, title, actions, onClose, empty, composer, inputRef, className }: Omit<LoomThreadProps, "labels" | "tools">) {
+function ThreadBody({
+  chat,
+  title,
+  actions,
+  onClose,
+  empty,
+  composer,
+  composerController,
+  commandShortcut,
+  inputRef,
+  className,
+}: Omit<LoomThreadProps, "labels" | "tools" | "messageActions"> & { readonly composerController: ReturnType<typeof createLoomComposerController> }) {
   const { labels } = useLoom();
+  const [palette] = useState(createLoomCommandPaletteController);
   const started = chat.messages.length > 0;
+  const commands = composer?.commands ?? [];
 
   return (
     <div data-slot="loom-thread" className={cx("flex h-full min-h-0 flex-col bg-loom-bg text-loom-fg", className)}>
       {title === false ? null : (
         <header className="flex h-12 shrink-0 items-center gap-1 px-3">
-          <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-medium">{title ?? labels.title}</h2>
+          <div className="flex min-w-0 flex-1 items-center">
+            {typeof title === "string" || title === undefined ? <h2 className="truncate pl-1 text-sm font-medium">{title ?? labels.title}</h2> : title}
+          </div>
           {actions}
+          {commands.length > 0 ? (
+            <LoomCommandPaletteTrigger controller={palette} shortcut={commandShortcut} aria-label={labels.commands} title={labels.commands} className={headerButton}>
+              <SquareSlash aria-hidden className="size-4" />
+            </LoomCommandPaletteTrigger>
+          ) : null}
           <HeaderButton label={labels.newSession} onClick={chat.newSession} disabled={!started}>
             <SquarePen aria-hidden className="size-4" />
           </HeaderButton>
@@ -70,22 +106,19 @@ function ThreadBody({ chat, title, actions, onClose, empty, composer, inputRef, 
         }
       />
       <div className="shrink-0 px-3 pb-3">
-        <LoomComposer chat={chat} inputRef={inputRef} {...composer} />
+        <LoomComposer chat={chat} inputRef={inputRef} controller={composerController} {...composer} />
       </div>
+      {commands.length > 0 ? <LoomCommandPalette commands={commands} controller={palette} onPick={(command) => composerController.setText(`/${command.name} `)} /> : null}
     </div>
   );
 }
 
+const headerButton =
+  "inline-grid size-8 place-items-center rounded-loom-sm text-loom-muted transition-colors duration-150 ease-loom hover:bg-loom-subtle hover:text-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring disabled:pointer-events-none disabled:opacity-40";
+
 function HeaderButton({ label, onClick, disabled, children }: { readonly label: string; readonly onClick: () => void; readonly disabled?: boolean; readonly children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="inline-grid size-8 place-items-center rounded-loom-sm text-loom-muted transition-colors duration-150 ease-loom hover:bg-loom-subtle hover:text-loom-fg focus-visible:outline-2 focus-visible:outline-loom-ring disabled:pointer-events-none disabled:opacity-40"
-    >
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className={headerButton}>
       {children}
     </button>
   );

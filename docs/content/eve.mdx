@@ -47,7 +47,7 @@ npx shadcn@latest add https://loom.mkhonta.com/r/eve.json
     canCancel: { type: "boolean", description: "A turn is running or waiting on a person, so it can be cancelled." },
     send: {
       type: "(message, options?) => Promise",
-      description: 'Sends text, or text and files. While a turn runs, `{ turnPolicy: "queue" }` waits for it and `"steer"` redirects it.',
+      description: 'Sends text, or text and files. While a turn runs, `{ turnPolicy: "queue" }` waits for it and `"steer"` redirects it. `clientContext` adds context the model sees for this turn only; the composer sends mentions and slash commands this way.',
     },
     respond: { type: "(answers) => Promise", description: "Answers open interactions: `{ interactionId, optionId?, text? }`." },
     cancel: { type: "() => Promise", description: "Cancels the active turn." },

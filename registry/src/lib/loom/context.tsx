@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
-import type { LoomAnswer, LoomToolPart } from "@/lib/loom/types";
+import type { LoomAnswer, LoomMessage, LoomToolPart } from "@/lib/loom/types";
 
 /** Every text the kit shows. Override any of them through `LoomProvider`, e.g. to translate. */
 export const defaultLabels = {
@@ -19,6 +19,27 @@ export const defaultLabels = {
   removeAttachment: "Remove",
   copy: "Copy",
   copied: "Copied",
+  messageActions: "Message actions",
+  retry: "Retry",
+  edit: "Edit",
+  feedback: "Rate this reply",
+  goodReply: "Good reply",
+  badReply: "Bad reply",
+  dictate: "Dictate",
+  stopDictating: "Stop dictating",
+  transcribing: "Transcribing",
+  noMatches: "No matches",
+  loading: "Loading",
+  commands: "Commands",
+  searchCommands: "Search commands…",
+  chooseAgent: "Choose an agent",
+  searchAgents: "Search agents…",
+  conversations: "Conversations",
+  deleteSession: "Delete {title}",
+  today: "Today",
+  yesterday: "Yesterday",
+  previousWeek: "Previous 7 days",
+  older: "Older",
   jumpToLatest: "Jump to latest",
   thinking: "Thinking",
   thought: "Thought",
@@ -72,28 +93,40 @@ export type LoomLabels = typeof defaultLabels;
 /** Renders one tool's calls your own way. Return `undefined` to fall back to the default card. */
 export type LoomToolRenderer = (part: LoomToolPart) => ReactNode | undefined;
 
+/** What a message's actions menu offers besides Copy. Each one shows only when you pass it. */
+export interface LoomMessageActions {
+  /** Asks again, on the agent's replies. */
+  readonly retry?: (message: LoomMessage) => void;
+  /** Edits one of the person's messages, e.g. by loading it into the composer. */
+  readonly edit?: (message: LoomMessage) => void;
+  /** Rates one of the agent's replies. */
+  readonly feedback?: (message: LoomMessage, rating: "good" | "bad") => void;
+}
+
 interface LoomContextValue {
   readonly labels: LoomLabels;
   /** Answers interactions. Without it, approvals and questions show read-only. */
   readonly respond?: (answers: readonly LoomAnswer[]) => Promise<unknown>;
   /** Custom renderers by tool name, e.g. `{ get_weather: (part) => <Forecast {...} /> }`. */
   readonly tools: Readonly<Record<string, LoomToolRenderer>>;
+  readonly messageActions: LoomMessageActions;
 }
 
-const LoomContext = createContext<LoomContextValue>({ labels: defaultLabels, tools: {} });
+const LoomContext = createContext<LoomContextValue>({ labels: defaultLabels, tools: {}, messageActions: {} });
 
 export interface LoomProviderProps {
   readonly labels?: Partial<LoomLabels>;
   readonly respond?: LoomContextValue["respond"];
   readonly tools?: LoomContextValue["tools"];
+  readonly messageActions?: LoomMessageActions;
   readonly children: ReactNode;
 }
 
-/** Shares labels, the answer handler and tool renderers with every Loom part inside it. */
-export function LoomProvider({ labels, respond, tools, children }: LoomProviderProps) {
+/** Shares labels, the answer handler, tool renderers and message actions with every Loom part inside it. */
+export function LoomProvider({ labels, respond, tools, messageActions, children }: LoomProviderProps) {
   const value = useMemo<LoomContextValue>(
-    () => ({ labels: { ...defaultLabels, ...labels }, respond, tools: tools ?? {} }),
-    [labels, respond, tools],
+    () => ({ labels: { ...defaultLabels, ...labels }, respond, tools: tools ?? {}, messageActions: messageActions ?? {} }),
+    [labels, respond, tools, messageActions],
   );
   return <LoomContext.Provider value={value}>{children}</LoomContext.Provider>;
 }

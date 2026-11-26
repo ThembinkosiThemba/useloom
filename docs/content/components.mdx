@@ -28,13 +28,15 @@ The whole conversation: a header, the messages, what the agent is doing, errors,
 <TypeTable
   type={{
     chat: { type: "LoomChat", required: true, description: "The conversation, from `useLoomEve` or any `LoomChat`." },
-    title: { type: "ReactNode | false", default: '"Assistant"', description: "Header title. `false` hides the header." },
+    title: { type: "ReactNode | false", default: '"Assistant"', description: "Header title, such as an [agent picker](#agent-picker). `false` hides the header." },
     actions: { type: "ReactNode", description: "Extra header controls, before New conversation." },
     onClose: { type: "() => void", description: "Shows a close button. The panel and widget set it." },
     empty: { type: "{ title?, description?, suggestions?, icon? }", description: "The greeting and starter prompts on an empty conversation. Choosing a prompt sends it." },
     tools: { type: "Record<string, (call) => ReactNode | undefined>", description: "Your own UI for tools, by name. See [tool cards](#tool-cards)." },
     labels: { type: "Partial<LoomLabels>", description: "Replace any text the kit shows. See [labels](#labels)." },
-    composer: { type: "{ accept?, maxFileSize?, placeholder?, autoFocus? }", description: "Passed to the [composer](#composer)." },
+    messageActions: { type: "{ retry?, edit?, feedback? }", description: "What each message's actions menu offers besides Copy. See [message actions](#message-actions)." },
+    composer: { type: "{ accept?, maxFileSize?, commands?, searchMentions?, voice?, placeholder?, autoFocus? }", description: "Passed to the [composer](#composer)." },
+    commandShortcut: { type: "string", description: 'Opens the [command palette](#command-palette), like `"mod+k"`. The palette is offered when there are commands.' },
     inputRef: { type: "Ref<HTMLTextAreaElement>", description: "The composer's text box, to focus it." },
     className: { type: "string" },
   }}
@@ -54,11 +56,31 @@ The whole conversation: a header, the messages, what the agent is doing, errors,
 | `tool` | A [tool card](#tool-cards) |
 | `interaction` | An [interaction card](#interactions) |
 
-Complete replies get a copy button on hover.
-
 ```tsx
 <LoomMessageList messages={chat.messages} empty={<p>Say hello</p>} />
 ```
+
+The conversation is one stop in the Tab order. Inside it, ↑ and ↓ move between messages, Home and End jump to the first and last, and Enter opens the focused message's actions. Keys pressed in a message's own controls, such as a question's options, stay with those controls.
+
+### Message actions
+
+Each finished message has an actions menu, shown on hover or focus. Copy is always there. The rest show when you pass them to the thread, or to `LoomProvider` when you compose your own:
+
+```tsx
+<LoomThread
+  chat={chat}
+  messageActions={{
+    retry: (message) => chat.send(lastUserText(message)),
+    feedback: (message, rating) => track("reply_rated", { id: message.id, rating }),
+  }}
+/>
+```
+
+| Action | On | Does |
+| --- | --- | --- |
+| `retry` | the agent's replies | Your function, e.g. send the question again |
+| `edit` | the person's messages | The thread loads the message into the composer. Pass your own, or `edit: undefined` to hide it |
+| `feedback` | the agent's replies | Good or bad reply, checked in the menu once chosen |
 
 ## Tool cards
 
@@ -95,16 +117,157 @@ Once settled, the card shows the outcome and the answer given. A kind the kit do
 - Enter sends; Shift+Enter starts a new line; ↑ in an empty box brings back the last message.
 - Attach files with the button, by dropping them on the box, or by pasting. They are sent as file parts.
 - While the agent works, a new message waits for the current turn. Stop cancels the turn.
+- `/` at the start of the message lists your slash commands, and `@` finds what can be mentioned. Arrow keys move through the suggestions, Enter or Tab picks one, and Escape closes the list.
+- The microphone button dictates into the box.
 
 <TypeTable
   type={{
     chat: { type: "LoomChat", required: true, description: "Uses `status`, `canCancel`, `send` and `cancel`." },
     accept: { type: "string | false", default: '""', description: "File types the attach button offers, as for `<input accept>`. `false` turns attachments off." },
     maxFileSize: { type: "number", default: "10485760", description: "Largest file it takes, in bytes." },
+    commands: { type: "LoomCommand[]", description: "Slash commands. Without them, `/` is plain text." },
+    searchMentions: { type: "(query, { signal }) => LoomMention[] | Promise", description: "Finds what `@` can mention. Without it, `@` is plain text." },
+    voice: { type: "boolean | { transcribe }", default: "true", description: "Dictation with the browser's speech recognition, hidden where there is none. `{ transcribe }` records audio for your own speech-to-text instead. `false` hides it." },
     placeholder: { type: "string" },
     autoFocus: { type: "boolean" },
+    controller: { type: "LoomComposerController", description: "From `createLoomComposerController()`: `setText` and `focus` from elsewhere." },
   }}
 />
+
+### Slash commands and mentions
+
+A command is sent to the agent with the message, unless it has `run`, which the app runs instead. Its `arguments` are asked for in order after it's picked, with ghost text at the caret and suggestions from `options`.
+
+```tsx
+<LoomComposer
+  chat={chat}
+  commands={[
+    { name: "summarize", description: "Sum up the conversation" },
+    { name: "tone", arguments: [{ name: "tone", required: true, options: ["friendly", "formal"] }] },
+    { name: "clear", description: "Start over", run: () => chat.newSession() },
+  ]}
+  searchMentions={async (query, { signal }) => {
+    const res = await fetch(`/api/people?q=${encodeURIComponent(query)}`, { signal });
+    return res.json(); // [{ id, label, description? }]
+  }}
+/>
+```
+
+The message keeps the text as typed, such as `/tone formal` or `@Ama Owusu`. What was picked travels beside it as the turn's `clientContext`, which eve shows the model for that turn only:
+
+```json
+{
+  "command": { "name": "tone", "arguments": { "tone": "formal" } },
+  "mentions": [{ "id": "u_ama", "label": "Ama Owusu" }]
+}
+```
+
+Only what's still in the message is sent: a mention that was deleted before sending is left out.
+
+### Dictation
+
+With `voice` on, the composer uses the browser's speech recognition, which most Chromium browsers and Safari have. Pass `transcribe` to use your own speech-to-text everywhere: the composer records with the microphone and adds the text you return.
+
+```tsx
+<LoomComposer
+  chat={chat}
+  voice={{
+    transcribe: async (audio) => {
+      const res = await fetch("/api/transcribe", { method: "POST", body: audio });
+      return (await res.json()).text;
+    },
+  }}
+/>
+```
+
+## Command palette
+
+`LoomCommandPalette` lists every slash command in a searchable dialog, for people who don't know what to type after `/`. The thread adds it, with a header button, whenever the composer has commands. `commandShortcut` opens it from the keyboard:
+
+```tsx
+<LoomThread chat={chat} composer={{ commands }} commandShortcut="mod+k" />
+```
+
+Commands with `run` run at once. The rest, and any that ask for a required argument, are put in the composer as `/name ` to finish there. On its own, share a controller with a trigger of your own:
+
+```tsx
+const [palette] = useState(createLoomCommandPaletteController);
+
+<LoomCommandPaletteTrigger controller={palette} shortcut="mod+k">Commands</LoomCommandPaletteTrigger>
+<LoomCommandPalette commands={commands} controller={palette} onPick={(command) => composer.setText(`/${command.name} `)} />
+```
+
+## Agent picker
+
+`LoomAgentPicker` chooses which agent the thread talks to: a button with the current agent that opens a searchable list. Your app passes the agents in. Put it in the thread's title:
+
+```tsx
+const agents = [
+  { id: "support", name: "Support", description: "Orders and refunds" },
+  { id: "billing", name: "Billing", description: "Invoices and payments" },
+];
+const [agent, setAgent] = useState("support");
+const chat = useLoomEve({ agent });
+
+<LoomThread
+  chat={chat}
+  title={<LoomAgentPicker agents={agents} value={agent} onValueChange={setAgent} />}
+/>
+```
+
+eve reads `agent` when a session starts, so give the thread a `key={agent}` to start a fresh conversation with the new agent.
+
+## Session list
+
+`LoomSessionList` lists past conversations, grouped into Today, Yesterday, Previous 7 days and Older, with buttons for a new conversation and to delete one. The [page layout](/layouts#page) shows it as its sidebar when you pass `sessions`.
+
+<TypeTable
+  type={{
+    sessions: { type: "{ id, title, updatedAt }[]", required: true, description: "`updatedAt` is a `Date`, a timestamp in ms, or an ISO string. Sorted newest first for you." },
+    currentId: { type: "string", description: "The conversation on screen, marked as current." },
+    onSelect: { type: "(id) => void", required: true },
+    onNew: { type: "() => void", description: "Shows the New conversation button." },
+    onDelete: { type: "(id) => void", description: "Shows a delete button on each row." },
+  }}
+/>
+
+eve's client doesn't list sessions, so the list comes from your own store. Save a conversation once its first message is accepted, using the session id from eve's binding:
+
+```tsx
+function Conversation({ saved, onStarted }) {
+  const chat = useLoomEve(saved ? { initialSession: { sessionId: saved.id, streamIndex: 0 }, resume: true } : {});
+  const sessionId = chat.agent.session?.sessionId;
+  const first = chat.messages.find((m) => m.role === "user");
+
+  useEffect(() => {
+    if (!saved && sessionId && first) onStarted({ id: sessionId, title: titleFrom(first), updatedAt: Date.now() });
+  }, [saved, sessionId, first]);
+
+  return <LoomThread chat={chat} />;
+}
+```
+
+To switch conversations, remount the thread with the chosen session. `streamIndex: 0` with `resume` replays it from the start, so its whole history shows:
+
+```tsx
+const [sessions, setSessions] = useState(loadSessions);
+const [current, setCurrent] = useState<string>();
+
+<LoomSessionList
+  sessions={sessions}
+  currentId={current}
+  onSelect={setCurrent}
+  onNew={() => setCurrent(undefined)}
+  onDelete={(id) => setSessions((all) => all.filter((s) => s.id !== id))}
+/>
+<Conversation
+  key={current ?? "new"}
+  saved={sessions.find((s) => s.id === current)}
+  onStarted={(s) => (setSessions((all) => [s, ...all]), setCurrent(s.id))}
+/>
+```
+
+Keep the list wherever suits your app: `localStorage` for a demo, or a table keyed by user on your server, written from an API route when a session starts.
 
 ## Status
 

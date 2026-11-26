@@ -1,20 +1,23 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { LoomAgentPicker } from "@/components/loom/agent-picker";
+import { LoomCommandPalette, LoomCommandPaletteTrigger, createLoomCommandPaletteController } from "@/components/loom/command-palette";
 import { LoomComposer } from "@/components/loom/composer";
 import { LoomInline } from "@/components/loom/inline";
 import { LoomMarkdown } from "@/components/loom/markdown";
-import { LoomMessageView } from "@/components/loom/message";
 import { LoomMessageList } from "@/components/loom/message-list";
 import { LoomPage } from "@/components/loom/page";
 import { LoomPanel, LoomPanelTrigger, createLoomPanelController } from "@/components/loom/panel";
+import { LoomSessionList } from "@/components/loom/session-list";
 import { LoomEmptyState } from "@/components/loom/status";
 import { LoomThread } from "@/components/loom/thread";
 import { LoomWidget, LoomWidgetTrigger, createLoomWidgetController } from "@/components/loom/widget";
 import { LoomProvider } from "@/lib/loom/context";
+import type { LoomSessionSummary } from "@/lib/loom/types";
 import { useDemoChat } from "../_components/demo-chat";
 import { ApprovalPreview, QuestionPreview, SignInPreview, StatusPreview, ToolCallsPreview } from "../_components/live";
-import { CONVERSATION } from "../_components/samples";
+import { AGENTS, COMMANDS, CONVERSATION, sampleSessions, searchPeople } from "../_components/samples";
 
 const MARKDOWN = `Here's what changed in **v2.4**:
 
@@ -36,24 +39,107 @@ function ThreadPreview() {
   const chat = useDemoChat();
   return (
     <Box height="h-[600px]">
-      <LoomThread chat={chat} title="Support" />
+      <LoomThread chat={chat} title="Support" composer={{ commands: COMMANDS, searchMentions: searchPeople }} commandShortcut="mod+k" />
     </Box>
   );
 }
 
 function ComposerPreview() {
-  const [sent, setSent] = useState<string[]>([]);
+  const [sent, setSent] = useState<string>();
   return (
     <div className="flex w-full flex-col gap-4">
       <LoomComposer
+        commands={COMMANDS}
+        searchMentions={searchPeople}
+        placeholder="Type / for commands or @ to mention someone…"
         chat={{
           status: "idle",
           canCancel: false,
-          send: async (message) => setSent((all) => [...all, typeof message === "string" ? message : "(message with files)"]),
+          send: async (message, options) =>
+            setSent(
+              (typeof message === "string" ? message : "(message with files)") +
+                (options?.clientContext ? `\nclientContext: ${JSON.stringify(options.clientContext)}` : ""),
+            ),
           cancel: async () => undefined,
         }}
       />
-      {sent.length ? <p className="font-mono text-xs text-loom-muted">sent: {sent.at(-1)}</p> : null}
+      {sent ? <p className="font-mono text-xs whitespace-pre-wrap text-loom-muted">sent: {sent}</p> : null}
+    </div>
+  );
+}
+
+function MessagePreview() {
+  const [log, setLog] = useState<string>();
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <Box height="h-[420px]">
+        <LoomProvider
+          messageActions={{
+            retry: (m) => setLog(`retry ${m.id}`),
+            edit: (m) => setLog(`edit ${m.id}`),
+            feedback: (m, rating) => setLog(`${rating} reply ${m.id}`),
+          }}
+        >
+          <LoomMessageList messages={CONVERSATION} />
+        </LoomProvider>
+      </Box>
+      <p className="font-mono text-xs text-loom-muted">{log ?? "Tab into the conversation, move with ↑ ↓, and press Enter for a message's actions."}</p>
+    </div>
+  );
+}
+
+function AgentPickerPreview() {
+  const [agent, setAgent] = useState("support");
+  return (
+    <div className="flex h-56 items-start justify-center pt-6">
+      <LoomProvider>
+        <LoomAgentPicker agents={AGENTS} value={agent} onValueChange={setAgent} />
+      </LoomProvider>
+    </div>
+  );
+}
+
+function CommandPalettePreview() {
+  const [palette] = useState(createLoomCommandPaletteController);
+  const [picked, setPicked] = useState<string>();
+  return (
+    <div className="flex h-40 flex-col items-center justify-center gap-3">
+      <LoomProvider>
+        <LoomCommandPaletteTrigger controller={palette} className={trigger}>
+          Open the command palette
+        </LoomCommandPaletteTrigger>
+        <LoomCommandPalette commands={COMMANDS} controller={palette} onPick={(command) => setPicked(`/${command.name}`)} />
+      </LoomProvider>
+      {picked ? <p className="font-mono text-xs text-loom-muted">picked: {picked}</p> : null}
+    </div>
+  );
+}
+
+let opened: number | undefined;
+const noSubscription = () => () => {};
+
+/** Sample sessions dated from when the page opened; empty while prerendering, which can't read the clock. */
+function useSampleSessions(): readonly LoomSessionSummary[] {
+  const now = useSyncExternalStore(noSubscription, () => (opened ??= Date.now()), () => undefined);
+  return useMemo(() => (now === undefined ? [] : sampleSessions(now)), [now]);
+}
+
+function SessionListPreview() {
+  const all = useSampleSessions();
+  const [deleted, setDeleted] = useState<readonly string[]>([]);
+  const sessions = all.filter((s) => !deleted.includes(s.id));
+  const [current, setCurrent] = useState("s1");
+  return (
+    <div className="w-72 rounded-xl bg-loom-subtle ring-1 ring-loom-border">
+      <LoomProvider>
+        <LoomSessionList
+          sessions={sessions}
+          currentId={current}
+          onSelect={setCurrent}
+          onNew={() => setCurrent("")}
+          onDelete={(id) => setDeleted((ids) => [...ids, id])}
+        />
+      </LoomProvider>
     </div>
   );
 }
@@ -91,21 +177,16 @@ function InlinePreview() {
 
 function PagePreview() {
   const chat = useDemoChat();
+  const sessions = useSampleSessions();
+  const [current, setCurrent] = useState("s1");
+  const [agent, setAgent] = useState("support");
   return (
     <Box height="h-[560px]">
       <LoomPage
         chat={chat}
-        title="Support"
+        title={<LoomAgentPicker agents={AGENTS} value={agent} onValueChange={setAgent} />}
         className="h-full"
-        sidebar={
-          <nav className="flex flex-col gap-1 p-3 text-sm">
-            {["Refund for #4182", "Address change", "API keys"].map((t, i) => (
-              <span key={t} className={`rounded-loom-sm px-3 py-2 ${i === 0 ? "bg-loom-bg text-loom-fg" : "text-loom-muted"}`}>
-                {t}
-              </span>
-            ))}
-          </nav>
-        }
+        sessions={{ sessions, currentId: current, onSelect: setCurrent, onNew: chat.newSession }}
       />
     </Box>
   );
@@ -134,13 +215,7 @@ const PREVIEWS: Record<string, () => ReactNode> = {
       </LoomProvider>
     </Box>
   ),
-  message: () => (
-    <div className="flex w-full flex-col gap-6">
-      {CONVERSATION.map((m) => (
-        <LoomMessageView key={m.id} message={m} />
-      ))}
-    </div>
-  ),
+  message: () => <MessagePreview />,
   composer: () => <ComposerPreview />,
   tool: () => (
     <div className="flex w-full flex-col gap-8">
@@ -167,6 +242,9 @@ const PREVIEWS: Record<string, () => ReactNode> = {
       </LoomProvider>
     </div>
   ),
+  "command-palette": () => <CommandPalettePreview />,
+  "agent-picker": () => <AgentPickerPreview />,
+  "session-list": () => <SessionListPreview />,
   panel: () => <PanelPreview />,
   widget: () => <WidgetPreview />,
   inline: () => <InlinePreview />,

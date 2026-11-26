@@ -23,6 +23,19 @@ export function formatValue(value: unknown): string {
   }
 }
 
+/** A floating list: menus, suggestions, pickers. */
+export const popupClass = cx(
+  "z-50 flex max-h-72 min-w-48 flex-col overflow-y-auto rounded-loom-sm border border-loom-border bg-loom-surface p-1 text-sm text-loom-fg shadow-loom outline-none",
+  "origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-loom",
+  "data-starting-style:scale-[0.97] data-starting-style:opacity-0 data-ending-style:scale-[0.97] data-ending-style:opacity-0",
+);
+
+/** A row in a `popupClass` list, highlighted by keyboard or pointer. */
+export const optionClass = cx(
+  "flex cursor-default items-center gap-2 rounded-[0.3rem] px-2 py-1.5 outline-none select-none",
+  "data-highlighted:bg-loom-subtle data-disabled:opacity-40",
+);
+
 /** Fills `{name}` placeholders in a label. */
 export function fill(label: string, values: Readonly<Record<string, string>>): string {
   return label.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);

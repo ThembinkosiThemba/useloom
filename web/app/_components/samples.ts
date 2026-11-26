@@ -1,4 +1,4 @@
-import type { LoomInteraction, LoomMessage, LoomToolPart } from "@/lib/loom/types";
+import type { LoomAgentOption, LoomCommand, LoomInteraction, LoomMention, LoomMessage, LoomSessionSummary, LoomToolPart } from "@/lib/loom/types";
 
 // Sample data for the site's previews: the shapes eve streams, rendered by the real components.
 
@@ -102,3 +102,43 @@ export const CONVERSATION: readonly LoomMessage[] = [
     ],
   },
 ];
+
+export const COMMANDS: readonly LoomCommand[] = [
+  { name: "summarize", description: "Sum up the conversation so far" },
+  { name: "refund", description: "Refund an order", arguments: [{ name: "order", hint: "<order #>", required: true }] },
+  { name: "tone", description: "Change how replies sound", arguments: [{ name: "tone", required: true, options: ["friendly", "formal", "brief"] }] },
+  { name: "clear", description: "Start a new conversation", run: () => undefined },
+];
+
+const PEOPLE: readonly LoomMention[] = [
+  { id: "u_ama", label: "Ama Owusu", description: "Billing" },
+  { id: "u_jonas", label: "Jonas Berg", description: "Shipping" },
+  { id: "u_lena", label: "Lena Park", description: "Support lead" },
+  { id: "u_ravi", label: "Ravi Iyer", description: "Engineering" },
+];
+
+/** Stands in for a search request to the app's own backend. */
+export async function searchPeople(query: string): Promise<readonly LoomMention[]> {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const q = query.toLowerCase();
+  return PEOPLE.filter((p) => p.label.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q));
+}
+
+export const AGENTS: readonly LoomAgentOption[] = [
+  { id: "support", name: "Support", description: "Orders, refunds and returns" },
+  { id: "billing", name: "Billing", description: "Invoices and payment methods" },
+  { id: "docs", name: "Docs", description: "Answers from the help center" },
+];
+
+const HOUR = 60 * 60 * 1000;
+
+/** Relative to `now`, so every day group has something in it. */
+export function sampleSessions(now: number): LoomSessionSummary[] {
+  return [
+    { id: "s1", title: "Refund for #4182", updatedAt: now - 0.2 * HOUR },
+    { id: "s2", title: "Change my delivery address", updatedAt: now - 3 * HOUR },
+    { id: "s3", title: "Rotate API keys", updatedAt: now - 26 * HOUR },
+    { id: "s4", title: "Invoice INV-0091 is wrong", updatedAt: now - 4 * 24 * HOUR },
+    { id: "s5", title: "Set up SSO", updatedAt: now - 20 * 24 * HOUR },
+  ];
+}

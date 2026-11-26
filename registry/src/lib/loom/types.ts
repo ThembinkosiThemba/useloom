@@ -160,6 +160,64 @@ export type LoomMessageInput =
       | { readonly type: "file"; readonly mediaType: string; readonly filename?: string; readonly data: string | Uint8Array | ArrayBuffer | URL }
     )[];
 
+/** A JSON value, as eve's `clientContext` takes it. */
+export type LoomJson = string | number | boolean | null | readonly LoomJson[] | { readonly [key: string]: LoomJson };
+
+/**
+ * Context for one turn only (eve's `clientContext`). The model reads it with the message; it is
+ * never saved to the conversation. The composer uses it for mentions and slash commands.
+ */
+export type LoomClientContext = string | readonly string[] | { readonly [key: string]: LoomJson };
+
+export interface LoomSendOptions {
+  /** While a turn runs, `queue` waits for it and `steer` redirects it. */
+  readonly turnPolicy?: "queue" | "steer";
+  readonly clientContext?: LoomClientContext;
+}
+
+/** Something a person can mention with `@`: a person, a file, a record. */
+export interface LoomMention {
+  readonly id: string;
+  /** Inserted after `@` and matched as they type. */
+  readonly label: string;
+  readonly description?: string;
+}
+
+/** An argument a slash command asks for once chosen, like `<name>` in `/assign <name>`. */
+export interface LoomCommandArgument {
+  readonly name: string;
+  /** Ghost text until it's typed. Defaults to `<name>`. */
+  readonly hint?: string;
+  readonly required?: boolean;
+  /** Suggestions for it. Without them, it's free text. */
+  readonly options?: readonly string[];
+}
+
+/** A slash command: sent to the agent with the message, or run by the app with `run`. */
+export interface LoomCommand {
+  /** Typed after `/`, like `summarize`. */
+  readonly name: string;
+  readonly description?: string;
+  readonly arguments?: readonly LoomCommandArgument[];
+  /** Runs it in the app instead of sending it, e.g. `/clear`. */
+  readonly run?: (args: Readonly<Record<string, string>>) => unknown;
+}
+
+/** A past conversation, for `LoomSessionList`. */
+export interface LoomSessionSummary {
+  readonly id: string;
+  readonly title: string;
+  /** When it last changed: a `Date`, a timestamp in ms, or an ISO string. */
+  readonly updatedAt: Date | number | string;
+}
+
+/** An agent a person can talk to, for `LoomAgentPicker`. */
+export interface LoomAgentOption {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+}
+
 /** What the agent is doing right now, for status lines. */
 export type LoomActivity =
   | { readonly kind: "idle" | "thinking" | "compacting" }
@@ -179,8 +237,8 @@ export interface LoomChat {
   readonly error: Error | undefined;
   /** A turn is running or waiting on a person, so it can be cancelled. */
   readonly canCancel: boolean;
-  /** Sends a message. While a turn runs, `queue` waits for it and `steer` redirects it. */
-  readonly send: (message: LoomMessageInput, options?: { readonly turnPolicy?: "queue" | "steer" }) => Promise<unknown>;
+  /** Sends a message, with turn-only context if given. */
+  readonly send: (message: LoomMessageInput, options?: LoomSendOptions) => Promise<unknown>;
   readonly respond: (answers: readonly LoomAnswer[]) => Promise<unknown>;
   readonly cancel: () => Promise<unknown>;
   readonly newSession: () => void;

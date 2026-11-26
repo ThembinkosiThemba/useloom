@@ -45,8 +45,46 @@ return <LoomThread chat={chat} title="Support" />;`,
     name: "composer",
     title: "Composer",
     group: "Conversation",
-    summary: "The message box: attachments, queued sends, stop, and recall of the last message.",
-    usage: `<LoomComposer chat={chat} accept="image/*,.pdf" />`,
+    summary: "The message box: attachments, / commands, @mentions, dictation, queued sends and stop.",
+    usage: `<LoomComposer
+  chat={chat}
+  accept="image/*,.pdf"
+  commands={[{ name: "summarize", description: "Sum up the conversation" }]}
+  searchMentions={(query) => searchPeople(query)}
+/>`,
+  },
+  {
+    name: "command-palette",
+    title: "Command palette",
+    group: "Conversation",
+    summary: "Every slash command in a searchable dialog. The thread adds it when you pass commands.",
+    usage: `<LoomThread chat={chat} composer={{ commands }} commandShortcut="mod+k" />`,
+  },
+  {
+    name: "agent-picker",
+    title: "Agent picker",
+    group: "Conversation",
+    summary: "Chooses which agent the thread talks to, from a list your app passes in.",
+    usage: `const [agent, setAgent] = useState("support");
+const chat = useLoomEve({ agent });
+
+<LoomThread
+  chat={chat}
+  title={<LoomAgentPicker agents={agents} value={agent} onValueChange={setAgent} />}
+/>`,
+  },
+  {
+    name: "session-list",
+    title: "Session list",
+    group: "Conversation",
+    summary: "Past conversations grouped by day, with new and delete. The page layout's sidebar.",
+    usage: `<LoomSessionList
+  sessions={sessions}
+  currentId={current}
+  onSelect={open}
+  onNew={startNew}
+  onDelete={remove}
+/>`,
   },
   {
     name: "tool",
@@ -107,8 +145,8 @@ return <LoomThread chat={chat} title="Support" />;`,
     name: "page",
     title: "Page",
     group: "Layouts",
-    summary: "The agent as the whole page, with an optional sidebar.",
-    usage: `<LoomPage chat={chat} sidebar={<Conversations />} />`,
+    summary: "The agent as the whole page, with past conversations beside it.",
+    usage: `<LoomPage chat={chat} sessions={{ sessions, currentId, onSelect, onNew }} />`,
   },
   {
     name: "eve",

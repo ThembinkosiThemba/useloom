@@ -84,7 +84,7 @@
       "name": "core",
       "type": "registry:lib",
       "title": "Loom core",
-      "description": "The data every Loom component renders (messages, parts, tool calls, interactions), LoomProvider for labels, answers and tool renderers, and small utilities.",
+      "description": "The data every Loom component renders (messages, parts, tool calls, interactions), LoomProvider for labels, answers, tool renderers and message actions, and small utilities.",
       "registryDependencies": ["https://loom.mkhonta.com/r/theme.json"],
       "files": [
         { "path": "registry/src/lib/loom/types.ts", "type": "registry:lib", "target": "@lib/loom/types.ts" },
@@ -98,7 +98,7 @@
       "type": "registry:lib",
       "title": "eve adapter",
       "description": "useLoomEve: connects Loom components to an eve agent through useEveAgent.",
-      "dependencies": ["eve@^1.0.1"],
+      "dependencies": ["eve@^1.5.0"],
       "registryDependencies": ["https://loom.mkhonta.com/r/core.json"],
       "files": [
         { "path": "registry/src/lib/loom/eve.ts", "type": "registry:lib", "target": "@lib/loom/eve.ts" }
@@ -143,7 +143,7 @@
       "name": "message",
       "type": "registry:component",
       "title": "Message",
-      "description": "One message and its parts: text, reasoning, files, tool calls and interactions.",
+      "description": "One message and its parts: text, reasoning, files, tool calls and interactions, with an actions menu.",
       "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
       "registryDependencies": ["https://loom.mkhonta.com/r/markdown.json", "https://loom.mkhonta.com/r/tool.json", "https://loom.mkhonta.com/r/interaction.json"],
       "files": [
@@ -154,8 +154,8 @@
       "name": "message-list",
       "type": "registry:component",
       "title": "Message list",
-      "description": "The conversation, following new content while the reader is at the bottom, with a jump back to the latest.",
-      "dependencies": ["lucide-react"],
+      "description": "The conversation, following new content while the reader is at the bottom, with a jump back to the latest. Arrow keys move between messages.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
       "registryDependencies": ["https://loom.mkhonta.com/r/message.json"],
       "files": [
         { "path": "registry/src/components/loom/message-list.tsx", "type": "registry:component", "target": "@components/loom/message-list.tsx" }
@@ -165,8 +165,8 @@
       "name": "composer",
       "type": "registry:component",
       "title": "Composer",
-      "description": "The message box: attachments, queued sends while the agent works, stop, and recall of the last message.",
-      "dependencies": ["lucide-react"],
+      "description": "The message box: attachments, slash commands, @mentions, dictation, queued sends while the agent works, stop, and recall of the last message.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
       "registryDependencies": ["https://loom.mkhonta.com/r/core.json"],
       "files": [
         { "path": "registry/src/components/loom/composer.tsx", "type": "registry:component", "target": "@components/loom/composer.tsx" }
@@ -184,14 +184,47 @@
       ]
     },
     {
+      "name": "command-palette",
+      "type": "registry:component",
+      "title": "Command palette",
+      "description": "Every slash command in a searchable dialog.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
+      "registryDependencies": ["https://loom.mkhonta.com/r/core.json"],
+      "files": [
+        { "path": "registry/src/components/loom/command-palette.tsx", "type": "registry:component", "target": "@components/loom/command-palette.tsx" }
+      ]
+    },
+    {
       "name": "thread",
       "type": "registry:component",
       "title": "Thread",
       "description": "A whole conversation with an agent: header, messages, live activity and the composer, from one LoomChat.",
       "dependencies": ["lucide-react"],
-      "registryDependencies": ["https://loom.mkhonta.com/r/message-list.json", "https://loom.mkhonta.com/r/composer.json", "https://loom.mkhonta.com/r/status.json"],
+      "registryDependencies": ["https://loom.mkhonta.com/r/message-list.json", "https://loom.mkhonta.com/r/composer.json", "https://loom.mkhonta.com/r/status.json", "https://loom.mkhonta.com/r/command-palette.json"],
       "files": [
         { "path": "registry/src/components/loom/thread.tsx", "type": "registry:component", "target": "@components/loom/thread.tsx" }
+      ]
+    },
+    {
+      "name": "agent-picker",
+      "type": "registry:component",
+      "title": "Agent picker",
+      "description": "Chooses which agent the thread talks to, from a searchable list.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.6", "@ui-sdk/core@0.1.0-beta.6", "lucide-react"],
+      "registryDependencies": ["https://loom.mkhonta.com/r/core.json"],
+      "files": [
+        { "path": "registry/src/components/loom/agent-picker.tsx", "type": "registry:component", "target": "@components/loom/agent-picker.tsx" }
+      ]
+    },
+    {
+      "name": "session-list",
+      "type": "registry:component",
+      "title": "Session list",
+      "description": "Past conversations grouped by day, with new and delete.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["https://loom.mkhonta.com/r/core.json"],
+      "files": [
+        { "path": "registry/src/components/loom/session-list.tsx", "type": "registry:component", "target": "@components/loom/session-list.tsx" }
       ]
     },
     {
@@ -230,8 +263,8 @@
       "name": "page",
       "type": "registry:component",
       "title": "Page",
-      "description": "The agent as a whole page, with an optional sidebar.",
-      "registryDependencies": ["https://loom.mkhonta.com/r/thread.json"],
+      "description": "The agent as a whole page, with past conversations or a sidebar of your own.",
+      "registryDependencies": ["https://loom.mkhonta.com/r/thread.json", "https://loom.mkhonta.com/r/session-list.json"],
       "files": [
         { "path": "registry/src/components/loom/page.tsx", "type": "registry:component", "target": "@components/loom/page.tsx" }
       ]

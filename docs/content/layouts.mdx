@@ -89,10 +89,21 @@ The agent in a card of its own, for a help page, a dashboard tile or a modal. It
 
 ## Page
 
-The agent as the whole page, with an optional sidebar beside it, such as your list of past conversations. It fills its container, so give that the height. The sidebar hides on small screens.
+The agent as the whole page, with past conversations beside it. It fills its container, so give that the height. The sidebar hides on small screens.
+
+Pass `sessions` and the sidebar is a [session list](/components#session-list) with those props:
 
 ```tsx
 <div className="h-dvh">
-  <LoomPage chat={chat} sidebar={<Conversations />} />
+  <LoomPage
+    chat={chat}
+    sessions={{ sessions, currentId, onSelect: setCurrentId, onNew: () => setCurrentId(undefined) }}
+  />
 </div>
+```
+
+For a sidebar of your own, pass `sidebar` instead:
+
+```tsx
+<LoomPage chat={chat} sidebar={<Projects />} />
 ```
