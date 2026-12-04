@@ -3,7 +3,7 @@ title: Theming
 description: Change Loom's look with one set of loom-* tokens, in light and dark.
 ---
 
-Every color, radius, shadow and curve in the kit comes from a `--loom-*` CSS variable. The `theme` item adds them to your global CSS under `:root` and `.dark`, and maps them into Tailwind, so components use classes like `bg-loom-surface`, `text-loom-muted` and `rounded-loom`. Change a token and every component follows.
+Every color, radius, shadow and curve in the kit comes from a `--loom-*` CSS variable. The `theme` item adds Loom's defaults to your global CSS inside `@layer base`, and maps them into Tailwind, so components use classes like `bg-loom-surface`, `text-loom-muted` and `rounded-loom`. Change a token and every component follows.
 
 The `loom-` prefix keeps the kit's tokens apart from your app's own shadcn tokens, so neither overrides the other.
 
@@ -30,7 +30,7 @@ The `loom-` prefix keeps the kit's tokens apart from your app's own shadcn token
 
 ## Change the theme
 
-Edit the values the install added to your CSS, or override them after:
+Set the tokens in your own CSS, outside any `@layer`. Rules outside a layer win over Loom's layered defaults, and adding more Loom items later rewrites only Loom's own block, never yours. Don't edit the values inside `@layer base`: the next `shadcn add` puts them back.
 
 ```css title="app/globals.css"
 :root {
@@ -45,22 +45,52 @@ Edit the values the install added to your CSS, or override them after:
 }
 ```
 
-To match your app's existing shadcn theme instead, point Loom's tokens at yours:
+## Use your app's tokens
+
+To give the kit your app's look, build Loom's tokens on yours. With shadcn's tokens:
 
 ```css title="app/globals.css"
 :root {
   --loom-bg: var(--background);
   --loom-fg: var(--foreground);
   --loom-muted: var(--muted-foreground);
+  --loom-subtle: var(--muted);
+  --loom-surface: var(--card);
   --loom-border: var(--border);
+  --loom-ring: var(--ring);
   --loom-accent: var(--primary);
   --loom-accent-fg: var(--primary-foreground);
+  --loom-accent-soft: var(--accent);
+  --loom-user: var(--secondary);
+  --loom-user-fg: var(--secondary-foreground);
+  --loom-danger: var(--destructive);
+  --loom-radius: var(--radius);
 }
 ```
 
+Your tokens already change between light and dark, so Loom follows your app's theme switch whatever it is, and needs no dark block of its own. Map whichever of your app's tokens fit if it doesn't use shadcn's names.
+
 ## Dark mode
 
-The dark values live under `.dark`, the class shadcn apps toggle. If your app switches themes another way, such as a `data-theme` attribute, move the dark block under that selector.
+Loom's dark values apply under `.dark` (the class shadcn apps toggle) and under `[data-theme="dark"]`. If you [use your app's tokens](#use-your-apps-tokens), dark mode comes from them and none of this matters.
+
+For an app that follows the system setting, or is dark unless it says otherwise, copy the dark values from the `.dark, [data-theme="dark"]` block in your CSS into a rule of your own outside a layer:
+
+```css title="app/globals.css"
+/* Dark by default; light only with data-theme="light". */
+:root:not([data-theme="light"]) {
+  --loom-bg: oklch(0.165 0.004 95);
+  /* …the rest of the dark values */
+}
+
+/* Or follow the system setting. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --loom-bg: oklch(0.165 0.004 95);
+    /* … */
+  }
+}
+```
 
 ## Beyond tokens
 

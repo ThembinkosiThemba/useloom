@@ -39,8 +39,18 @@ export function Assistant() {
 }
 ```
 
+To make room for it instead, so the page narrows and reflows while it's open, use `mode="push"` and place it beside your content in a flex row. It's sticky and full height, stays mounted while closed so a reply keeps streaming, and fills the screen on small ones:
+
+```tsx
+<div className="flex">
+  <main className="min-w-0 flex-1">{children}</main>
+  <LoomPanel chat={chat} controller={panel} mode="push" />
+</div>
+```
+
 <TypeTable
   type={{
+    mode: { type: '"overlay" | "push"', default: '"overlay"', description: "Over the page's edge, or a column in your layout that the page reflows around." },
     side: { type: '"start" | "end"', default: '"end"', description: "The edge it docks to, following the writing direction." },
     width: { type: "number", default: "420", description: "Width in pixels on screens wide enough for it." },
     launcher: { type: "boolean", default: "false", description: "Shows a floating button that opens it." },

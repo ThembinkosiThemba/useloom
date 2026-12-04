@@ -30,6 +30,7 @@ The whole conversation: a header, the messages, what the agent is doing, errors,
     chat: { type: "LoomChat", required: true, description: "The conversation, from `useLoomEve` or any `LoomChat`." },
     title: { type: "ReactNode | false", default: '"Assistant"', description: "Header title, such as an [agent picker](#agent-picker). `false` hides the header." },
     actions: { type: "ReactNode", description: "Extra header controls, before New conversation." },
+    header: { type: "({ controls }) => ReactNode", description: "Your own header in place of Loom's. `controls` is Loom's command palette, New conversation and close buttons, to place in it. See [custom header](#custom-header)." },
     onClose: { type: "() => void", description: "Shows a close button. The panel and widget set it." },
     empty: { type: "{ title?, description?, suggestions?, icon? }", description: "The greeting and starter prompts on an empty conversation. Choosing a prompt sends it." },
     tools: { type: "Record<string, (call) => ReactNode | undefined>", description: "Your own UI for tools, by name. See [tool cards](#tool-cards)." },
@@ -38,9 +39,28 @@ The whole conversation: a header, the messages, what the agent is doing, errors,
     composer: { type: "{ accept?, maxFileSize?, commands?, searchMentions?, voice?, placeholder?, autoFocus? }", description: "Passed to the [composer](#composer)." },
     commandShortcut: { type: "string", description: 'Opens the [command palette](#command-palette), like `"mod+k"`. The palette is offered when there are commands.' },
     inputRef: { type: "Ref<HTMLTextAreaElement>", description: "The composer's text box, to focus it." },
+    formatError: { type: "(error: Error) => ReactNode", description: "What people see when something fails. Defaults to `labels.errorMessage`, never the raw message. See [status](#status)." },
     className: { type: "string" },
   }}
 />
+
+### Custom header
+
+To match your app's own top bar and keep Loom's controls, render the header yourself and place `controls` in it:
+
+```tsx
+<LoomThread
+  chat={chat}
+  header={({ controls }) => (
+    <header className="flex h-12 items-center gap-2 border-b px-3">
+      <Breadcrumbs />
+      <div className="ml-auto flex items-center">{controls}</div>
+    </header>
+  )}
+/>
+```
+
+`title={false}` hides the header and its controls together.
 
 ## Messages
 
@@ -228,42 +248,46 @@ eve reads `agent` when a session starts, so give the thread a `key={agent}` to s
     onSelect: { type: "(id) => void", required: true },
     onNew: { type: "() => void", description: "Shows the New conversation button." },
     onDelete: { type: "(id) => void", description: "Shows a delete button on each row." },
+    confirmDelete: { type: "boolean", default: "true", description: "Asks Delete / Cancel in the row before calling `onDelete`. Turn it off if you confirm elsewhere." },
   }}
 />
 
-eve's client doesn't list sessions, so the list comes from your own store. Save a conversation once its first message is accepted, using the session id from eve's binding:
+eve's client doesn't list sessions, so the list comes from your own store. `useLoomEve` tells you when to save: `onSessionStart` runs once a new conversation has its session, with its first message, and `onNewSession` runs whenever a new conversation starts, from the header, the error notice or your own button. `loomTitle` makes a title from the first message:
 
 ```tsx
-function Conversation({ saved, onStarted }) {
-  const chat = useLoomEve(saved ? { initialSession: { sessionId: saved.id, streamIndex: 0 }, resume: true } : {});
-  const sessionId = chat.agent.session?.sessionId;
-  const first = chat.messages.find((m) => m.role === "user");
+import { loomTitle } from "@/lib/loom/utils";
 
-  useEffect(() => {
-    if (!saved && sessionId && first) onStarted({ id: sessionId, title: titleFrom(first), updatedAt: Date.now() });
-  }, [saved, sessionId, first]);
-
+function Conversation({ sessionId, onStarted, onNew }) {
+  const chat = useLoomEve({
+    // Replays a saved conversation from the start, so its whole history shows.
+    ...(sessionId ? { initialSession: { sessionId, streamIndex: 0 }, resume: true } : {}),
+    onSessionStart: ({ sessionId, firstMessage }) => onStarted({ id: sessionId, title: loomTitle(firstMessage), updatedAt: Date.now() }),
+    onNewSession: onNew,
+  });
   return <LoomThread chat={chat} />;
 }
 ```
 
-To switch conversations, remount the thread with the chosen session. `streamIndex: 0` with `resume` replays it from the start, so its whole history shows:
+The list and the conversation together. The thread remounts only when the person opens another conversation or starts a new one, through `key`. A new conversation getting its id doesn't change the key, so a reply that is streaming carries on:
 
 ```tsx
 const [sessions, setSessions] = useState(loadSessions);
 const [current, setCurrent] = useState<string>();
+const [key, setKey] = useState(0);
+const open = (id?: string) => (setCurrent(id), setKey((k) => k + 1));
 
 <LoomSessionList
   sessions={sessions}
   currentId={current}
-  onSelect={setCurrent}
-  onNew={() => setCurrent(undefined)}
-  onDelete={(id) => setSessions((all) => all.filter((s) => s.id !== id))}
+  onSelect={open}
+  onNew={() => open()}
+  onDelete={(id) => (setSessions((all) => all.filter((s) => s.id !== id)), id === current && open())}
 />
 <Conversation
-  key={current ?? "new"}
-  saved={sessions.find((s) => s.id === current)}
+  key={key}
+  sessionId={current}
   onStarted={(s) => (setSessions((all) => [s, ...all]), setCurrent(s.id))}
+  onNew={() => open()}
 />
 ```
 
@@ -272,7 +296,13 @@ Keep the list wherever suits your app: `localStorage` for a demo, or a table key
 ## Status
 
 - `LoomActivityLine` says what the agent is doing: thinking, using a tool, or waiting on you. It renders nothing while idle.
-- `LoomErrorNotice` shows the latest error, with an optional `onRetry` action.
+- `LoomErrorNotice` shows the latest error, with an optional `onRetry` action. People see `labels.error` and `labels.errorMessage`, not the error's own message, which comes from the network or a library.
+
+Pass `formatError` to a thread or the notice to decide what people see while keeping the original error, such as the detail in development. Returning `undefined` shows the error label alone:
+
+```tsx
+<LoomThread chat={chat} formatError={(error) => (process.env.NODE_ENV === "development" ? error.message : undefined)} />
+```
 - `LoomEmptyState` is the greeting and starter prompts.
 
 ## Labels

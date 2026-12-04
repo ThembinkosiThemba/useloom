@@ -3,7 +3,7 @@ title: Installation
 description: Add Loom's components to an app with shadcn and Tailwind v4, then connect them to your agent.
 ---
 
-Loom installs through the shadcn CLI. You need a React 19 app with Tailwind CSS v4 and a `components.json`. If your app doesn't have one yet, run `npx shadcn@latest init` first.
+Loom installs through the shadcn CLI. You need a React 19 app with Tailwind CSS v4 and a `components.json`. In a new app, `npx shadcn@latest init` creates one. In an app that already has its own design system, [write it by hand](#existing-apps) instead: `init` rewrites your global CSS with shadcn's theme.
 
 ## Set up with a coding agent
 
@@ -11,7 +11,7 @@ Loom installs through the shadcn CLI. You need a React 19 app with Tailwind CSS 
 Add Loom, the UI kit that works with eve agents, to this app.
 
 1. Read https://loom.mkhonta.com/docs/llms.txt, then the docs pages you need as Markdown, starting with https://loom.mkhonta.com/docs/installation.md.
-2. Run `npx shadcn@latest add https://loom.mkhonta.com/r/thread.json https://loom.mkhonta.com/r/eve.json`. It needs a shadcn project (components.json) with Tailwind v4; run `npx shadcn@latest init` first if there isn't one.
+2. Run `npx shadcn@latest add https://loom.mkhonta.com/r/thread.json https://loom.mkhonta.com/r/eve.json`. It needs a components.json with Tailwind v4. If there isn't one, write the minimal one from https://loom.mkhonta.com/docs/installation.md#existing-apps rather than running `shadcn init`, which rewrites the app's global CSS.
 3. In a client component, call `useLoomEve()` from `@/lib/loom/eve` with the same options as `useEveAgent`, and render `<LoomThread chat={chat} />` from `@/components/loom/thread`.
 4. For a panel or a floating window instead, add the `panel` or `widget` item the same way and render `<LoomPanel chat={chat} />` or `<LoomWidget chat={chat} />`.
 5. Use only APIs that appear in the docs.
@@ -83,11 +83,46 @@ lib/loom/utils.ts
 lib/loom/eve.ts         useLoomEve
 ```
 
-The theme's tokens go into your global CSS, and the npm packages the components use are installed for you: `eve`, `streamdown`, `lucide-react`, and `@ui-sdk/react` with `@ui-sdk/core`.
+The theme's tokens go into your global CSS, inside `@layer base` so your own values win (see [Theming](/theming)), and the npm packages the components use are installed for you: `eve`, `streamdown`, `lucide-react`, and `@ui-sdk/react` with `@ui-sdk/core`.
+
+## Versions
+
+Loom is tested against `eve` 1.5, `streamdown` 2.7, React 19 and Tailwind CSS v4. `@ui-sdk/react` and `@ui-sdk/core` have no stable release yet, so the items pin the exact pre-release Loom is tested with, `0.1.0-beta.6`, rather than a range that could pull in breaking changes. The pin moves to a stable release when there is one. The other packages install with a range.
 
 :::note[Streamdown's styles]
 Replies render with [Streamdown](https://streamdown.ai), which styles its output with Tailwind classes. The install adds `@source "../node_modules/streamdown/dist/*.js";` to your CSS. That path assumes your CSS file sits one folder below `node_modules`, as `app/globals.css` does. If yours is deeper, such as `src/app/globals.css`, add a `../` for each extra level.
 :::
+
+## Existing apps
+
+An app with its own design system doesn't need `shadcn init`, which replaces your global CSS with shadcn's theme and adds files you may not want. Write a minimal `components.json` at the root instead, with your CSS file's path and the `@loom` registry:
+
+```json title="components.json"
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "app/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@/components",
+    "lib": "@/lib",
+    "utils": "@/lib/utils",
+    "ui": "@/components/ui",
+    "hooks": "@/hooks"
+  },
+  "registries": {
+    "@loom": "https://loom.mkhonta.com/r/{name}.json"
+  }
+}
+```
+
+Leave `tailwind.config` empty for Tailwind v4. The `@/` aliases need the matching `paths` in your `tsconfig.json`, which Next.js apps have by default. Then add items as usual. Loom's install only adds its own `loom-*` tokens and mappings to your CSS; to give the kit your app's look, [build them on your tokens](/theming#use-your-apps-tokens).
 
 ## Shorter commands with a namespace
 

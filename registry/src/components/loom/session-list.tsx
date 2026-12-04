@@ -1,7 +1,7 @@
 "use client";
 
 import { SquarePen, Trash2 } from "lucide-react";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { useLoom, type LoomLabels } from "@/lib/loom/context";
 import type { LoomSessionSummary } from "@/lib/loom/types";
@@ -17,6 +17,8 @@ export interface LoomSessionListProps {
   readonly onNew?: () => void;
   /** Deletes a conversation. Without it, rows have no delete button. */
   readonly onDelete?: (id: string) => void;
+  /** Asks "Delete / Cancel" in the row before `onDelete`. Default `true`; turn it off if you confirm elsewhere. */
+  readonly confirmDelete?: boolean;
   readonly className?: string;
 }
 
@@ -24,8 +26,9 @@ export interface LoomSessionListProps {
  * Past conversations, grouped by when they last changed, with a button for a new one. `LoomPage`
  * shows it as its sidebar when you pass it `sessions`.
  */
-export function LoomSessionList({ sessions, currentId, onSelect, onNew, onDelete, className }: LoomSessionListProps) {
+export function LoomSessionList({ sessions, currentId, onSelect, onNew, onDelete, confirmDelete = true, className }: LoomSessionListProps) {
   const { labels } = useLoom();
+  const [confirming, setConfirming] = useState<string>();
   // The clock is read only in the browser, so server and prerendered HTML don't depend on it.
   const midnight = useSyncExternalStore(noSubscription, todayAtMidnight, () => undefined);
   const groups = useMemo(() => groupByDay(sessions, labels, midnight), [sessions, labels, midnight]);
@@ -50,33 +53,59 @@ export function LoomSessionList({ sessions, currentId, onSelect, onNew, onDelete
               const current = session.id === currentId;
               return (
                 <li key={session.id} className="group/session relative">
-                  <button
-                    type="button"
-                    aria-current={current ? "page" : undefined}
-                    onClick={() => onSelect(session.id)}
-                    className={cx(
-                      "flex h-9 w-full items-center rounded-loom-sm px-2.5 text-left transition-colors duration-150 ease-loom focus-visible:outline-2 focus-visible:outline-loom-ring",
-                      current ? "bg-loom-bg font-medium text-loom-fg" : "text-loom-muted hover:bg-loom-bg/60 hover:text-loom-fg",
-                      onDelete && "pr-9",
-                    )}
-                  >
-                    <span className="truncate">{session.title}</span>
-                  </button>
-                  {onDelete ? (
-                    <button
-                      type="button"
+                  {confirming === session.id && onDelete ? (
+                    <div
+                      role="group"
                       aria-label={fill(labels.deleteSession, { title: session.title })}
-                      title={fill(labels.deleteSession, { title: session.title })}
-                      onClick={() => onDelete(session.id)}
-                      className={cx(
-                        "absolute top-1/2 right-1 inline-grid size-7 -translate-y-1/2 place-items-center rounded-[0.3rem] text-loom-muted opacity-0 transition-opacity duration-150 ease-loom",
-                        "group-hover/session:opacity-100 hover:text-loom-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-loom-ring",
-                        current && "opacity-100",
-                      )}
+                      onKeyDown={(event) => event.key === "Escape" && setConfirming(undefined)}
+                      className="flex h-9 items-center gap-1 rounded-loom-sm bg-loom-bg pr-1 pl-2.5"
                     >
-                      <Trash2 aria-hidden className="size-3.5" />
-                    </button>
-                  ) : null}
+                      <span className="flex-1 truncate text-loom-muted">{session.title}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirming(undefined);
+                          onDelete(session.id);
+                        }}
+                        className={cx(rowAction, "text-loom-danger hover:bg-loom-danger-soft")}
+                      >
+                        {labels.confirmDelete}
+                      </button>
+                      <button type="button" autoFocus onClick={() => setConfirming(undefined)} className={cx(rowAction, "text-loom-muted hover:bg-loom-subtle hover:text-loom-fg")}>
+                        {labels.cancelDelete}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        aria-current={current ? "page" : undefined}
+                        onClick={() => onSelect(session.id)}
+                        className={cx(
+                          "flex h-9 w-full items-center rounded-loom-sm px-2.5 text-left transition-colors duration-150 ease-loom focus-visible:outline-2 focus-visible:outline-loom-ring",
+                          current ? "bg-loom-bg font-medium text-loom-fg" : "text-loom-muted hover:bg-loom-bg/60 hover:text-loom-fg",
+                          onDelete && "pr-9",
+                        )}
+                      >
+                        <span className="truncate">{session.title}</span>
+                      </button>
+                      {onDelete ? (
+                        <button
+                          type="button"
+                          aria-label={fill(labels.deleteSession, { title: session.title })}
+                          title={fill(labels.deleteSession, { title: session.title })}
+                          onClick={() => (confirmDelete ? setConfirming(session.id) : onDelete(session.id))}
+                          className={cx(
+                            "absolute top-1/2 right-1 inline-grid size-7 -translate-y-1/2 place-items-center rounded-[0.3rem] text-loom-muted opacity-0 transition-opacity duration-150 ease-loom",
+                            "group-hover/session:opacity-100 hover:text-loom-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-loom-ring",
+                            current && "opacity-100",
+                          )}
+                        >
+                          <Trash2 aria-hidden className="size-3.5" />
+                        </button>
+                      ) : null}
+                    </>
+                  )}
                 </li>
               );
             })}
@@ -86,6 +115,9 @@ export function LoomSessionList({ sessions, currentId, onSelect, onNew, onDelete
     </nav>
   );
 }
+
+const rowAction =
+  "h-7 rounded-[0.3rem] px-2 text-xs font-medium transition-colors duration-150 ease-loom focus-visible:outline-2 focus-visible:outline-loom-ring";
 
 const DAY = 24 * 60 * 60 * 1000;
 
