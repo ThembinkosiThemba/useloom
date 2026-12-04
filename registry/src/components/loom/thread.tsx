@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode, type Ref } from "react";
 import { LoomCommandPalette, LoomCommandPaletteTrigger, createLoomCommandPaletteController } from "@/components/loom/command-palette";
 import { LoomComposer, createLoomComposerController, type LoomComposerProps } from "@/components/loom/composer";
 import { LoomMessageList } from "@/components/loom/message-list";
-import { LoomActivityLine, LoomEmptyState, LoomErrorNotice, type LoomEmptyStateProps } from "@/components/loom/status";
+import { LoomActivityLine, LoomEmptyState, LoomErrorNotice, type LoomEmptyStateProps, type LoomErrorNoticeProps } from "@/components/loom/status";
 import { LoomProvider, useLoom, type LoomLabels, type LoomMessageActions, type LoomToolRenderer } from "@/lib/loom/context";
 import type { LoomChat } from "@/lib/loom/types";
 import { cx } from "@/lib/loom/utils";
@@ -18,6 +18,11 @@ export interface LoomThreadProps {
   readonly title?: ReactNode | false;
   /** Extra header controls, before the built-in ones. */
   readonly actions?: ReactNode;
+  /**
+   * Your own header in place of Loom's. It receives Loom's controls (command palette, new
+   * conversation, close) to place in it, so a custom header keeps them.
+   */
+  readonly header?: (parts: { readonly controls: ReactNode }) => ReactNode;
   /** Shows a close button in the header. The panel and widget set it. */
   readonly onClose?: () => void;
   /** The greeting and starter prompts on an empty conversation. */
@@ -35,6 +40,8 @@ export interface LoomThreadProps {
   /** Opens the command palette, like `"mod+k"`. It's offered in the header when there are commands. */
   readonly commandShortcut?: string;
   readonly inputRef?: Ref<HTMLTextAreaElement>;
+  /** What people see when something fails. See `LoomErrorNotice`. */
+  readonly formatError?: LoomErrorNoticeProps["formatError"];
   readonly className?: string;
 }
 
@@ -59,40 +66,49 @@ function ThreadBody({
   chat,
   title,
   actions,
+  header,
   onClose,
   empty,
   composer,
   composerController,
   commandShortcut,
   inputRef,
+  formatError,
   className,
 }: Omit<LoomThreadProps, "labels" | "tools" | "messageActions"> & { readonly composerController: ReturnType<typeof createLoomComposerController> }) {
   const { labels } = useLoom();
   const [palette] = useState(createLoomCommandPaletteController);
   const started = chat.messages.length > 0;
   const commands = composer?.commands ?? [];
+  const controls = (
+    <>
+      {commands.length > 0 ? (
+        <LoomCommandPaletteTrigger controller={palette} shortcut={commandShortcut} aria-label={labels.commands} title={labels.commands} className={headerButton}>
+          <SquareSlash aria-hidden className="size-4" />
+        </LoomCommandPaletteTrigger>
+      ) : null}
+      <HeaderButton label={labels.newSession} onClick={chat.newSession} disabled={!started}>
+        <SquarePen aria-hidden className="size-4" />
+      </HeaderButton>
+      {onClose ? (
+        <HeaderButton label={labels.close} onClick={onClose}>
+          <X aria-hidden className="size-4" />
+        </HeaderButton>
+      ) : null}
+    </>
+  );
 
   return (
     <div data-slot="loom-thread" className={cx("flex h-full min-h-0 flex-col bg-loom-bg text-loom-fg", className)}>
-      {title === false ? null : (
+      {header ? (
+        header({ controls })
+      ) : title === false ? null : (
         <header className="flex h-12 shrink-0 items-center gap-1 px-3">
           <div className="flex min-w-0 flex-1 items-center">
             {typeof title === "string" || title === undefined ? <h2 className="truncate pl-1 text-sm font-medium">{title ?? labels.title}</h2> : title}
           </div>
           {actions}
-          {commands.length > 0 ? (
-            <LoomCommandPaletteTrigger controller={palette} shortcut={commandShortcut} aria-label={labels.commands} title={labels.commands} className={headerButton}>
-              <SquareSlash aria-hidden className="size-4" />
-            </LoomCommandPaletteTrigger>
-          ) : null}
-          <HeaderButton label={labels.newSession} onClick={chat.newSession} disabled={!started}>
-            <SquarePen aria-hidden className="size-4" />
-          </HeaderButton>
-          {onClose ? (
-            <HeaderButton label={labels.close} onClick={onClose}>
-              <X aria-hidden className="size-4" />
-            </HeaderButton>
-          ) : null}
+          {controls}
         </header>
       )}
       <LoomMessageList
@@ -101,7 +117,7 @@ function ThreadBody({
         footer={
           <>
             <LoomActivityLine activity={chat.activity} status={chat.status} />
-            <LoomErrorNotice error={chat.error} onRetry={chat.newSession} />
+            <LoomErrorNotice error={chat.error} onRetry={chat.newSession} formatError={formatError} />
           </>
         }
       />

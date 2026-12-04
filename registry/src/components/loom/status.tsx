@@ -52,20 +52,27 @@ export interface LoomErrorNoticeProps {
   /** Shows a retry action, e.g. resending the last message or starting a new conversation. */
   readonly onRetry?: () => void;
   readonly retryLabel?: string;
+  /**
+   * What people see under the error label. Defaults to `labels.errorMessage`, never the raw
+   * message, which comes from the network or a library. Return `error.message` to show it, e.g. in
+   * development.
+   */
+  readonly formatError?: (error: Error) => ReactNode;
   readonly className?: string;
 }
 
 /** The latest failure, with an optional way out. */
-export function LoomErrorNotice({ error, onRetry, retryLabel, className }: LoomErrorNoticeProps) {
+export function LoomErrorNotice({ error, onRetry, retryLabel, formatError, className }: LoomErrorNoticeProps) {
   const { labels } = useLoom();
   if (!error) return null;
+  const detail = formatError ? formatError(error) : labels.errorMessage;
   return (
     <div role="alert" data-slot="loom-error" className={cx("flex flex-col gap-1 text-sm", className)}>
       <span className="flex items-center gap-2 font-medium text-loom-danger">
         <LoomStateMark state="failed" className="w-auto" />
         {labels.error}
       </span>
-      {error.message ? <span className="pl-[17px] break-words text-loom-muted">{error.message}</span> : null}
+      {detail ? <span className="pl-[17px] break-words text-loom-muted">{detail}</span> : null}
       {onRetry ? (
         <button
           type="button"

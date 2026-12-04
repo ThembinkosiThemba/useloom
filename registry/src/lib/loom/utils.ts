@@ -1,3 +1,5 @@
+import type { LoomMessage } from "@/lib/loom/types";
+
 /** Joins class names, skipping falsy values. */
 export function cx(...classes: readonly (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(" ");
@@ -35,6 +37,19 @@ export const optionClass = cx(
   "flex cursor-default items-center gap-2 rounded-[0.3rem] px-2 py-1.5 outline-none select-none",
   "data-highlighted:bg-loom-subtle data-disabled:opacity-40",
 );
+
+/** A conversation's title from its first message: its text on one line, cut at a word near `max` characters. */
+export function loomTitle(message: LoomMessage, max = 60): string {
+  const text = message.parts
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
 
 /** Fills `{name}` placeholders in a label. */
 export function fill(label: string, values: Readonly<Record<string, string>>): string {

@@ -25,7 +25,16 @@ npx shadcn@latest add https://loom.mkhonta.com/r/eve.json
 
 ## Options
 
-`useLoomEve` takes exactly the options of `useEveAgent` from `eve/react`, such as `agent` for a named agent, `baseUrl` for an eve server elsewhere, `auth` and `headers`, `resume` with `initialSession`, and the `onEvent`, `onFinish` and `onError` callbacks. See eve's documentation for each one.
+`useLoomEve` takes the options of `useEveAgent` from `eve/react`, such as `agent` for a named agent, `baseUrl` for an eve server elsewhere, `auth` and `headers`, `resume` with `initialSession`, and the `onEvent`, `onFinish` and `onError` callbacks. See eve's documentation for each one.
+
+Two more are for apps that save conversations (see [session list](/components#session-list)):
+
+<TypeTable
+  type={{
+    onSessionStart: { type: "({ sessionId, firstMessage }) => void", description: "A new conversation has its session: eve accepted its first message. Not called for the `initialSession` you resume." },
+    onNewSession: { type: "() => void", description: "A new conversation started, from the thread's header, the error notice's retry, or `newSession()`." },
+  }}
+/>
 
 ## What it returns
 
@@ -51,7 +60,7 @@ npx shadcn@latest add https://loom.mkhonta.com/r/eve.json
     },
     respond: { type: "(answers) => Promise", description: "Answers open interactions: `{ interactionId, optionId?, text? }`." },
     cancel: { type: "() => Promise", description: "Cancels the active turn." },
-    newSession: { type: "() => void", description: "Starts a fresh conversation." },
+    newSession: { type: "() => void", description: "Starts a fresh conversation, and calls `onNewSession`." },
     agent: {
       type: "UseEveAgentReturn",
       description: "eve's full binding, for anything the kit doesn't cover: `events`, `view`, `resume`, `compact`, `end`.",
