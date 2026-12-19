@@ -56,7 +56,6 @@ export function Window({
 const TOKEN =
   /(\/\/.*$)|("(?:[^"\\]|\\.)*"|`[^`]*`)|\b(import|from|export|default|function|const|let|async|await|return|new|true|false|null|declare|module|interface|type)\b|\b([a-zA-Z_]\w*)(?=\()|^\s*([a-zA-Z_]\w*)(?=\??:\s)/gm;
 
-// Shell: comments only.
 const SHELL = /(#.*$)/gm;
 
 const CLASS = ["", "tok-c", "tok-s", "tok-k", "tok-f", "tok-p"];

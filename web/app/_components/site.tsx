@@ -39,7 +39,6 @@ const COLUMNS = [
   },
 ];
 
-/** The site's top bar. */
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur">
