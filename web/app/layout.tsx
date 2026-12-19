@@ -15,8 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Loom: the interface for your agents",
-  description:
-    "Chat, tool, approval and sign-in components that work with eve. Install them as source with shadcn, connect them with one hook, and theme them with one set of tokens.",
+  description: "Component registry for agent interfaces.",
   icons: {
     icon: [
       {
