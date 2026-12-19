@@ -115,7 +115,6 @@ export function LoomComposer({
     onText: (spoken) => setText((current) => (current && !/\s$/.test(current) ? `${current} ${spoken}` : current + spoken)),
   });
 
-  // Grow with the text, up to a cap, then scroll.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
